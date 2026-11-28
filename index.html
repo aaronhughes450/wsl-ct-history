@@ -931,6 +931,10 @@
     <button class="nav-btn" id="isa-sub-wlc" onclick="setISASub('wlc')">WLC</button>
     <button class="nav-btn" id="isa-sub-sup" onclick="setISASub('sup')">WSUPPC</button>
     <button class="nav-btn" id="isa-sub-wpsc" onclick="setISASub('wpsc')">WPSC</button>
+    <button class="nav-btn" id="isa-sub-kb" onclick="setISASub('kb')">Kneeboard</button>
+    <button class="nav-btn" id="isa-sub-bb" onclick="setISASub('bb')">Bodyboard</button>
+    <button class="nav-btn" id="isa-sub-wmsc" onclick="setISASub('wmsc')">Masters</button>
+    <button class="nav-btn" id="isa-sub-tandem" onclick="setISASub('tandem')">Tandem</button>
   </nav>
   <nav class="nav" id="oly-subnav" style="display:none">
     <button class="nav-btn active" id="oly-sub-olympics" onclick="setOlySub('olympics')">Olympic Games</button>
@@ -1002,6 +1006,10 @@
   <button class="msn-btn" id="m-isa-sub-wlc" onclick="setISASub('wlc')">WLC</button>
   <button class="msn-btn" id="m-isa-sub-sup" onclick="setISASub('sup')">WSUPPC</button>
   <button class="msn-btn" id="m-isa-sub-wpsc" onclick="setISASub('wpsc')">WPSC</button>
+  <button class="msn-btn" id="m-isa-sub-kb" onclick="setISASub('kb')">Kneeboard</button>
+  <button class="msn-btn" id="m-isa-sub-bb" onclick="setISASub('bb')">Bodyboard</button>
+  <button class="msn-btn" id="m-isa-sub-wmsc" onclick="setISASub('wmsc')">Masters</button>
+  <button class="msn-btn" id="m-isa-sub-tandem" onclick="setISASub('tandem')">Tandem</button>
 </div>
 
 <!-- Mobile-only ISA Nations nav — separated from the competition tabs above -->
@@ -1585,6 +1593,58 @@
     </div>
   </div>
 
+  <!-- Kneeboard sub-view (ISA competition archive; hidden by default) -->
+  <div id="isa-subview-kb" class="athletes-layout" style="display:none">
+    <div class="athlete-list-panel">
+      <div class="list-filters">
+        <div class="gender-tabs" id="kb-tabs"></div>
+      </div>
+      <div class="athlete-list" id="kb-list"></div>
+    </div>
+    <div class="profile-panel" id="kb-profile">
+      <div class="profile-empty">Select an athlete to view their ISA World Kneeboard Championship history</div>
+    </div>
+  </div>
+
+  <!-- Bodyboard sub-view (ISA competition archive; hidden by default) -->
+  <div id="isa-subview-bb" class="athletes-layout" style="display:none">
+    <div class="athlete-list-panel">
+      <div class="list-filters">
+        <div class="gender-tabs" id="bb-tabs"></div>
+      </div>
+      <div class="athlete-list" id="bb-list"></div>
+    </div>
+    <div class="profile-panel" id="bb-profile">
+      <div class="profile-empty">Select an athlete to view their ISA World Bodyboard Championship history</div>
+    </div>
+  </div>
+
+  <!-- Masters sub-view (ISA competition archive; hidden by default) -->
+  <div id="isa-subview-wmsc" class="athletes-layout" style="display:none">
+    <div class="athlete-list-panel">
+      <div class="list-filters">
+        <div class="gender-tabs" id="wmsc-tabs"></div>
+      </div>
+      <div class="athlete-list" id="wmsc-list"></div>
+    </div>
+    <div class="profile-panel" id="wmsc-profile">
+      <div class="profile-empty">Select an athlete to view their ISA World Masters Surfing Championship history</div>
+    </div>
+  </div>
+
+  <!-- Tandem sub-view (ISA competition archive; hidden by default) -->
+  <div id="isa-subview-tandem" class="athletes-layout" style="display:none">
+    <div class="athlete-list-panel">
+      <div class="list-filters">
+        <div class="gender-tabs" id="tandem-tabs"></div>
+      </div>
+      <div class="athlete-list" id="tandem-list"></div>
+    </div>
+    <div class="profile-panel" id="tandem-profile">
+      <div class="profile-empty">Select an athlete to view their ISA World Tandem Surfing Championship history</div>
+    </div>
+  </div>
+
   <!-- Nations sub-view (hidden by default) -->
   <div id="isa-subview-nations" class="athletes-layout" style="display:none">
     <div class="athlete-list-panel">
@@ -1608,6 +1668,10 @@
         <option value="wlc">World Longboard Championship</option>
         <option value="sup">World SUP &amp; Paddleboard</option>
         <option value="wpsc">World Para Surfing</option>
+        <option value="kb">World Kneeboard Championship</option>
+        <option value="bb">World Bodyboard Championship</option>
+        <option value="wmsc">World Masters Surfing Championship</option>
+        <option value="tandem">World Tandem Surfing Championship</option>
       </select>
       <select id="isaev-years" onchange="renderIsaEvents()">
         <option value="all" selected>All editions</option>
@@ -1674,7 +1738,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261128135734"></script>
+<script src="data.js?v=20261128144446"></script>
 <script src="qspj.js?v=20261029235321" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261126133548" onerror="this.remove()"></script>
 <script src="registry.js?v=20261126133548" onerror="this.remove()"></script>
@@ -1723,7 +1787,7 @@ function _renderView(name) {
   // for org routing — otherwise getElementById('view-sup') is null and no view
   // ever gets the 'active' class, leaving a blank page on deep links.
   var resolvedName = (name === 'wj' || name === 'wlc' || name === 'sup' || name === 'wpsc'
-                      || name === 'nations' || name === 'isaev') ? 'isa' : name;
+                      || ISA_MD_BY_KEY[name] || name === 'nations' || name === 'isaev') ? 'isa' : name;
   // QS / PJ views share one container; their nav state maps onto Athletes / Events
   if (!qpIsView(name) && qpActive() && ['athletes','events','season','seasons','winners'].indexOf(name) !== -1) qpLeave();
   if (qpIsView(name)) {
@@ -1783,6 +1847,7 @@ function _renderView(name) {
       if (name === 'wlc')       { setISASub('wlc'); filterWLC(document.getElementById('global-search')?.value || ''); }
       if (name === 'sup')       { setISASub('sup'); filterSUP(document.getElementById('global-search')?.value || ''); }
       if (name === 'wpsc')      { setISASub('wpsc'); filterWPSC(document.getElementById('global-search')?.value || ''); }
+      if (ISA_MD_BY_KEY[name])  { setISASub(name); filterMD(name, document.getElementById('global-search')?.value || ''); }
       if (name === 'nations')   { setISASub('nations'); filterNations(document.getElementById('global-search')?.value || ''); }
       if (name === 'isaev')     { setISASub('events'); }
       if (qpIsView(name))       qpRender(name);
@@ -1878,6 +1943,7 @@ function regBadges(reg) {
     + regEach(reg, 'WLC', buildISAWlcBadges)
     + regEach(reg, 'SUP', buildISASUPBadges)
     + regEach(reg, 'WPSC', buildISAWpscBadges)
+    + regMdBadges(reg)
     + regEach(reg, 'PanAm', buildPanAmBadges)
     + regEach(reg, 'AsianGames', buildAsianGamesBadges);
 }
@@ -1909,7 +1975,8 @@ function buildRegISASection(reg) {
     + regEach(reg, 'WJSC', function (n) { return buildISAWjSection(n, true, true); })
     + regEach(reg, 'WLC', function (n) { return buildISAWlcSection(n, true, true); })
     + regEach(reg, 'SUP', function (n) { return buildISASUPSection(n, true, true); })
-    + regEach(reg, 'WPSC', function (n) { return buildISAWpscSection(n, true, true); });
+    + regEach(reg, 'WPSC', function (n) { return buildISAWpscSection(n, true, true); })
+    + regMdSections(reg);
   return regOverview('ISA Results', 'ISA Overview', 'isa__' + cssId(reg.id), inner);
 }
 // Olympic Overview: Olympic Games, Pan American Games and Asian Games cards together
@@ -1986,10 +2053,12 @@ function renderAthlete(id) {
 // view state); the panel is then re-rendered from the registry. With no
 // registry loaded, or an athlete it doesn't know, nothing changes.
 var REG_PANEL_SRC = { 'profile-panel': null, 'qp-profile': ['QS', 'PJ', 'LQS'], 'isa-profile': ['WSG'], 'wj-profile': ['WJSC'],
-  'wlc-profile': ['WLC'], 'sup-profile': ['SUP'], 'wpsc-profile': ['WPSC'], 'oly-profile': ['Olympics'],
+  'wlc-profile': ['WLC'], 'sup-profile': ['SUP'], 'wpsc-profile': ['WPSC'], 'kb-profile': null, 'bb-profile': null,
+  'wmsc-profile': null, 'tandem-profile': null, 'oly-profile': ['Olympics'],
   'pan-profile': ['PanAm'], 'ag-profile': ['AsianGames'], 'ath-profile': null };
 var REG_PANEL_BACK = { 'profile-panel': 'athletes', 'isa-profile': 'isa', 'wj-profile': 'wj', 'wlc-profile': 'wlc',
-  'sup-profile': 'sup', 'wpsc-profile': 'wpsc', 'oly-profile': 'olympics', 'pan-profile': 'panam', 'ag-profile': 'asiangames' };
+  'sup-profile': 'sup', 'wpsc-profile': 'wpsc', 'kb-profile': 'kb', 'bb-profile': 'bb',
+  'wmsc-profile': 'wmsc', 'tandem-profile': 'tandem', 'oly-profile': 'olympics', 'pan-profile': 'panam', 'ag-profile': 'asiangames' };
 var _regRendering = false;
 // Notes and bio fields are saved under a name (bio__<name>__dob, notes__<name>,
 // evnotes__<name>__<event>) — other features read them by name too, so they
@@ -2124,7 +2193,8 @@ function _findRoute(rest) {
     location.replace('#' + src + '/' + ix);
     return;
   }
-  var map = { wsg: 'ISA', isa: 'ISA', wj: 'WJSC', wlc: 'WLC', sup: 'SUP', wpsc: 'WPSC', olympics: 'OLY', panam: 'PAN', asiangames: 'AG' };
+  var map = { wsg: 'ISA', isa: 'ISA', wj: 'WJSC', wlc: 'WLC', sup: 'SUP', wpsc: 'WPSC', olympics: 'OLY', panam: 'PAN', asiangames: 'AG',
+              kb: 'KB', bb: 'BB', wmsc: 'WMSC', tandem: 'TANDEM' };
   if (map[src]) { history.replaceState(null, '', location.pathname + location.search); gsSelect(nm, map[src]); }
   else location.replace('#athletes');
 }
@@ -2188,6 +2258,9 @@ function applyHash() {
       setISASub('wpsc');
     }
     setTimeout(() => _selectWPSCAthlete(name), 80);
+  } else if (ISA_MD_BY_KEY[view] && name) {
+    if (document.getElementById('isa-subview-' + view)) setISASub(view);
+    setTimeout(() => _selectMDAthlete(view, name), 80);
   } else if (view === 'isaev') {
     // #isaev/<src>[/<year>] — championship, optionally drilled into one edition
     var parts = (name || '').split('/');
@@ -2205,7 +2278,7 @@ function applyHash() {
     setTimeout(() => _selectNation(name), 80);
   }
   // Keep org tabs in sync with current view
-  var orgForHash = (view === 'olympics' || view === 'panam' || view === 'asiangames') ? 'olympics' : (view === 'isa' || view === 'wj' || view === 'wlc' || view === 'sup' || view === 'wpsc' || view === 'nations' || view === 'isaev') ? 'isa' : 'wsl';
+  var orgForHash = (view === 'olympics' || view === 'panam' || view === 'asiangames') ? 'olympics' : (view === 'isa' || view === 'wj' || view === 'wlc' || view === 'sup' || view === 'wpsc' || ISA_MD_BY_KEY[view] || view === 'nations' || view === 'isaev') ? 'isa' : 'wsl';
   document.querySelectorAll('.org-btn').forEach(function(b) {
     b.classList.toggle('active', b.dataset.org === orgForHash);
   });
@@ -2523,7 +2596,7 @@ function isaAllSources() {
     typeof ISA_WLC_DATA !== 'undefined' ? ISA_WLC_DATA : null,
     typeof ISA_SUP_DATA !== 'undefined' ? ISA_SUP_DATA : null,
     typeof ISA_WPSC_DATA !== 'undefined' ? ISA_WPSC_DATA : null
-  ].filter(Boolean);
+  ].concat(ISA_MD_SOURCES.map(function(m) { return m.data(); })).filter(Boolean);
 }
 
 // Every nation this athlete has competed under ANYWHERE in the ISA, most recent
@@ -2932,7 +3005,7 @@ function renderProfile(name, panelEl, reg) {
         isRoty       ? `<div class="meta-tag" style="background:var(--navy);color:#fff;border-color:var(--navy)">⭐ Rookie of the Year ${rookieSeason}</div>` : '',
       ]
   ).join('') + (reg ? regBadges(reg) :
-    buildWJCBadges(name) + buildOlympicBadges(name) + buildISAWsgBadges(name) + buildISAWjBadges(name) + buildISAWlcBadges(name) + buildISASUPBadges(name) + buildISAWpscBadges(name) + buildPanAmBadges(name) + buildAsianGamesBadges(name));
+    buildWJCBadges(name) + buildOlympicBadges(name) + buildISAWsgBadges(name) + buildISAWjBadges(name) + buildISAWlcBadges(name) + buildISASUPBadges(name) + buildISAWpscBadges(name) + buildISAMdBadges(name) + buildPanAmBadges(name) + buildAsianGamesBadges(name));
 
   // Rookie class
   const rookieClassHtml = rookieSeason && rookieClass.length
@@ -4275,6 +4348,14 @@ function gsAllAthletes() {
       if (seen[a.name].sources.indexOf('WPSC') === -1) seen[a.name].sources.push('WPSC');
     });
   }
+  ISA_MD_SOURCES.forEach(function(src) {
+    var d = mdData(src.key);
+    if (!d) return;
+    d.athletes.forEach(function(a) {
+      if (!seen[a.name]) { seen[a.name] = { name: a.name, sources: [] }; results.push(seen[a.name]); }
+      if (seen[a.name].sources.indexOf(src.code) === -1) seen[a.name].sources.push(src.code);
+    });
+  });
   if (qpHasData()) {
     var _Q = qpIndex();
     QP_TOURS.forEach(function (t) {
@@ -4301,6 +4382,7 @@ function globalSearch(q) {
     else if (isaSubView === 'wlc') filterWLC(q);
     else if (isaSubView === 'sup') filterSUP(q);
     else if (isaSubView === 'wpsc') filterWPSC(q);
+    else if (ISA_MD_BY_KEY[isaSubView]) filterMD(isaSubView, q);
     else if (isaSubView === 'nations') filterNations(q);
     else filterISA(q);
   }
@@ -4398,6 +4480,13 @@ function gsSelect(name, primarySource) {
     setISASub('wpsc');
     requestAnimationFrame(function() {
       setTimeout(function() { location.hash = '#wpsc/' + encodeURIComponent(name); }, 120);
+    });
+  } else if (ISA_MD_BY_CODE[primarySource]) {
+    var _md = ISA_MD_BY_CODE[primarySource].key;
+    if (currentOrg !== 'isa') { setOrg('isa'); }
+    setISASub(_md);
+    requestAnimationFrame(function() {
+      setTimeout(function() { location.hash = '#' + _md + '/' + encodeURIComponent(name); }, 120);
     });
   }
 }
@@ -5330,6 +5419,7 @@ function setOrg(org) {
     else if (isaSubView === 'wlc') filterWLC(document.getElementById('global-search')?.value || '');
     else if (isaSubView === 'sup') filterSUP(document.getElementById('global-search')?.value || '');
     else if (isaSubView === 'wpsc') filterWPSC(document.getElementById('global-search')?.value || '');
+    else if (ISA_MD_BY_KEY[isaSubView]) filterMD(isaSubView, document.getElementById('global-search')?.value || '');
     else if (isaSubView === 'nations') filterNations(document.getElementById('global-search')?.value || '');
   } else if (org === 'olympics') {
     _syncOlySubBtns();
@@ -5735,6 +5825,9 @@ function buildISASection(name) {
   var wpscCard = buildISAWpscSection(name, true, true);
   if (wpscCard) innerHtml += wpscCard;
 
+  // Kneeboard, Bodyboard, Masters and Tandem cards
+  innerHtml += buildISAMdSection(name, true, true);
+
   if (!innerHtml) return '';
 
   var bodyId = 'ovw-isa__' + cssId(name);
@@ -5873,7 +5966,7 @@ function renderOlyProfile(name) {
     + buildISAWjBadges(name)
     + buildISAWlcBadges(name)
     + buildISASUPBadges(name)
-    + buildISAWpscBadges(name)
+    + buildISAWpscBadges(name) + buildISAMdBadges(name)
     + buildPanAmBadges(name) + buildAsianGamesBadges(name)
     + '</div>'
     + '<div class="section-title">Olympic Results</div>'
@@ -6102,7 +6195,7 @@ function renderPanProfile(name) {
     + buildISAWjBadges(name)
     + buildISAWlcBadges(name)
     + buildISASUPBadges(name)
-    + buildISAWpscBadges(name)
+    + buildISAWpscBadges(name) + buildISAMdBadges(name)
     + '</div>'
     + buildPanAmSection(name, true);
   if (!isWslAthlete(name)) {
@@ -6282,7 +6375,7 @@ function renderAgProfile(name) {
     + buildISAWjBadges(name)
     + buildISAWlcBadges(name)
     + buildISASUPBadges(name)
-    + buildISAWpscBadges(name)
+    + buildISAWpscBadges(name) + buildISAMdBadges(name)
     + '</div>'
     + buildAsianGamesSection(name, true);
   if (!isWslAthlete(name)) {
@@ -6375,6 +6468,228 @@ function buildISAWsgTable(ia) {
 }
 
 
+// ══ Championships from the ISA competition archive ═══════════════════════════
+// Kneeboard, Bodyboard, Masters and Tandem (sheets built Nov 2026 from the
+// ISA's "COMPETITION DATABASE ISA 1964-2025"). All four are laid out like the
+// WPSC: one roster tab per division, so they share one view — a sub-view each,
+// ONE accordion per championship on a profile with a Division column, and the
+// medal badges summed across divisions. A person's gender comes from the
+// divisions that name one; entries with none (Tandem couples, Dropknee-only
+// surfers) are listed under "Open".
+var ISA_MD_SOURCES = [
+  { key: 'kb', code: 'KB', short: 'Kneeboard', label: 'ISA World Kneeboard Championship',
+    data: function() { return typeof ISA_KB_DATA !== 'undefined' ? ISA_KB_DATA : null; } },
+  { key: 'bb', code: 'BB', short: 'Bodyboard', label: 'ISA World Bodyboard Championship',
+    data: function() { return typeof ISA_BB_DATA !== 'undefined' ? ISA_BB_DATA : null; } },
+  { key: 'wmsc', code: 'WMSC', short: 'Masters', label: 'ISA World Masters Surfing Championship',
+    data: function() { return typeof ISA_WMSC_DATA !== 'undefined' ? ISA_WMSC_DATA : null; } },
+  { key: 'tandem', code: 'TANDEM', short: 'Tandem', label: 'ISA World Tandem Surfing Championship',
+    data: function() { return typeof ISA_TANDEM_DATA !== 'undefined' ? ISA_TANDEM_DATA : null; } }
+];
+var ISA_MD_BY_KEY = {}, ISA_MD_BY_CODE = {};
+ISA_MD_SOURCES.forEach(function(s) { ISA_MD_BY_KEY[s.key] = s; ISA_MD_BY_CODE[s.code] = s; });
+var mdState = {};
+ISA_MD_SOURCES.forEach(function(s) { mdState[s.key] = { div: null, sel: null }; });
+
+function mdData(key) {
+  var s = ISA_MD_BY_KEY[key], d = s && s.data();
+  return d && d.athletes ? d : null;
+}
+function mdEntries(key, name) {
+  var d = mdData(key);
+  return d ? d.athletes.filter(function(a) { return a.name === name; }) : [];
+}
+function _mdTabOf(a) { return a.gender || 'open'; }
+// The list tabs a championship actually has, women first.
+function mdTabs(key) {
+  var d = mdData(key), have = {};
+  if (d) d.athletes.forEach(function(a) { have[_mdTabOf(a)] = 1; });
+  return ['women', 'men', 'open'].filter(function(t) { return have[t]; });
+}
+function _mdTabLabel(t) { return t === 'women' ? 'Women' : t === 'men' ? 'Men' : 'Open'; }
+function _mdSearch() { return document.getElementById('global-search')?.value || ''; }
+
+function mdRenderTabs(key) {
+  var box = document.getElementById(key + '-tabs');
+  if (!box) return;
+  var st = mdState[key], tabs = mdTabs(key);
+  if (!st.div || tabs.indexOf(st.div) === -1) st.div = tabs[0] || 'women';
+  box.innerHTML = tabs.map(function(t) {
+    return '<button class="gender-tab' + (t === st.div ? ' active' : '') + '" onclick="setMDDiv(\'' + key + '\',\'' + t + '\')">'
+      + _mdTabLabel(t) + '</button>';
+  }).join('');
+}
+
+function setMDDiv(key, d) {
+  mdState[key].div = d;
+  mdState[key].sel = null;
+  mdRenderTabs(key);
+  filterMD(key, _mdSearch());
+  var p = document.getElementById(key + '-profile');
+  if (p) p.innerHTML = '<div class="profile-empty">Select an athlete to view their ' + escHtml(ISA_MD_BY_KEY[key].label) + ' history</div>';
+}
+
+function filterMD(key, query) {
+  var list = document.getElementById(key + '-list');
+  if (!list) return;
+  mdRenderTabs(key);
+  var d = mdData(key), st = mdState[key];
+  if (!d || !d.athletes.length) {
+    list.innerHTML = '<div style="padding:20px;color:#94a3b8;font-size:0.8rem">No data available.</div>';
+    return;
+  }
+  var q = (query || '').toLowerCase();
+  list.innerHTML = '';
+  var seen = {};
+  d.athletes.filter(function(a) { return _mdTabOf(a) === st.div; }).forEach(function(a) {
+    var latest = Math.max.apply(null, Object.keys(a.results).map(function(k) { return parseInt(k.split('-')[1], 10) || 0; }).concat([0]));
+    var ex = seen[a.name];
+    if (!ex || latest > ex._latest) seen[a.name] = { name: a.name, country: a.country, _latest: latest };
+  });
+  Object.values(seen)
+    .filter(function(a) { return !q || a.name.toLowerCase().includes(q) || (a.country || '').toLowerCase().includes(q); })
+    .sort(function(a, b) { return a.name.localeCompare(b.name); })
+    .forEach(function(a) {
+      var div = document.createElement('div');
+      div.className = 'athlete-item' + (a.name === st.sel ? ' selected' : '');
+      div.innerHTML = '<span class="athlete-item-name">' + escHtml(a.name) + '</span><span class="athlete-item-nation">' + escHtml(a.country || '') + '</span>';
+      div.onclick = function() {
+        var h = '#' + key + '/' + encodeURIComponent(a.name);
+        if (location.hash === h) _selectMDAthlete(key, a.name);
+        else location.hash = h;
+      };
+      list.appendChild(div);
+    });
+}
+
+function _selectMDAthlete(key, name) {
+  var entries = mdEntries(key, name);
+  if (!entries.length) return;
+  var st = mdState[key];
+  if (!entries.some(function(a) { return _mdTabOf(a) === st.div; })) {
+    st.div = _mdTabOf(entries[0]);
+    filterMD(key, _mdSearch());
+  }
+  if (![].some.call(document.querySelectorAll('#' + key + '-list .athlete-item-name'), function(el) { return el.textContent === name; })) {
+    filterMD(key, _mdSearch());
+  }
+  st.sel = name;
+  document.querySelectorAll('#' + key + '-list .athlete-item').forEach(function(el) {
+    var n = el.querySelector('.athlete-item-name');
+    el.classList.toggle('selected', n && n.textContent === name);
+  });
+  var sel = document.querySelector('#' + key + '-list .athlete-item.selected');
+  if (sel) sel.scrollIntoView({ block: 'nearest' });
+  if (isWslAthlete(name)) renderProfile(name, document.getElementById(key + '-profile'));
+  else renderMDProfile(key, name);
+}
+
+function renderMDProfile(key, name) {
+  var entries = mdEntries(key, name);
+  var panel = document.getElementById(key + '-profile');
+  if (!entries.length || !panel) return;
+  var src = ISA_MD_BY_KEY[key];
+  var nationTags = isaNationTags(entries, mdData(key).events, false, isaAllNationSpans(name));
+  var bid    = function(k) { return 'bio__' + name + '__' + k; };
+  var bioGet = function(k) { var v = localStorage.getItem(bid(k)); return v !== null ? v : (APP_DATA[bid(k)] || ''); };
+  var safeName = name.replace(/'/g, "\\'");
+  var dobVal   = bioGet('dob') || officialDob(name);
+  var age      = profileAge(dobVal, name);
+  var notesVal = bioGet('notes') || '';
+  var bioFields = '<div class="bento-info-card" style="height:auto;margin-bottom:14px">'
+    + '<div class="section-title" style="margin-top:0">Bio</div>'
+    + '<div class="bento-info-grid">'
+    + '<div class="bento-info-field"><label>Date of Birth</label>'
+    + '<input class="bio-input" placeholder="e.g. 1988-02-15" value="' + escHtml(dobVal) + '"'
+    + ' onchange="saveBio(\'' + safeName + '\',\'dob\',this.value);renderMDProfile(\'' + key + '\',\'' + safeName + '\')"></div>'
+    + '<div class="bento-info-field"><label>Age</label>'
+    + '<div class="bio-input" style="background:transparent;border-color:transparent;padding-top:7px;color:var(--navy);font-weight:900;font-style:italic;font-size:1.1rem">'
+    + (age !== null ? age : '<span style="color:var(--text-dim);font-size:0.9rem;font-style:normal;font-weight:400">—</span>') + '</div></div>'
+    + '<div class="bento-info-field"><label>Born</label>'
+    + '<input class="bio-input" placeholder="e.g. Oceanside, USA" value="' + escHtml(bioGet('born')) + '"'
+    + ' onchange="saveBio(\'' + safeName + '\',\'born\',this.value)"></div>'
+    + '<div class="bento-info-field"><label>Resides</label>'
+    + '<input class="bio-input" placeholder="e.g. Gold Coast, AUS" value="' + escHtml(bioGet('location')) + '"'
+    + ' onchange="saveBio(\'' + safeName + '\',\'location\',this.value)"></div>'
+    + '</div>'
+    + '<div class="bento-notes-wrap">'
+    + '<label style="display:block;font-size:0.5rem;font-weight:700;text-transform:uppercase;letter-spacing:0.2em;color:#94a3b8;margin-bottom:6px">Notes</label>'
+    + '<textarea class="notes-area" id="notes-' + key + '-' + cssId(name) + '"'
+    + ' oninput="saveNotes(\'' + safeName + '\', this.value); autoResizeNotes(this)">' + escHtml(notesVal) + '</textarea>'
+    + '</div></div>';
+  var tags = nationTags
+    + buildISAMdBadges(name, key)
+    + buildISAWsgBadges(name) + buildISAWjBadges(name) + buildISAWlcBadges(name)
+    + buildISASUPBadges(name) + buildISAWpscBadges(name)
+    + buildOlympicBadges(name) + buildPanAmBadges(name) + buildAsianGamesBadges(name);
+  panel.innerHTML = '<div class="profile-name">' + escHtml(name) + '</div>'
+    + '<div class="profile-meta">' + tags + '</div>'
+    + bioFields
+    + buildISASection(name)
+    + (isWslAthlete(name) ? '' : buildPanAmSection(name) + buildAsianGamesSection(name));
+  panel.querySelectorAll('textarea.notes-area').forEach(autoResizeNotes);
+}
+
+// Medal badges for every archive championship, each summed across its
+// divisions; the championship being viewed (firstKey) comes first.
+function buildISAMdBadges(name, firstKey) {
+  var order = ISA_MD_SOURCES.slice().sort(function(a, b) { return (b.key === firstKey) - (a.key === firstKey); });
+  return order.map(function(src) {
+    var entries = mdEntries(src.key, name);
+    if (!entries.length) return '';
+    var m = { gold: 0, silver: 0, bronze: 0, copper: 0 };
+    entries.forEach(function(e) { Object.keys(m).forEach(function(k) { m[k] += (e.medals[k] || 0); }); });
+    var out = '';
+    if (m.gold)   out += '<div class="meta-tag" style="background:#fff8dc;color:#b8860b;border-color:#f0d060">🥇 ' + src.short + ' Gold'   + (m.gold   > 1 ? ' ×' + m.gold   : '') + '</div>';
+    if (m.silver) out += '<div class="meta-tag" style="background:#f4f6f8;color:#607080;border-color:#c8d0da">🥈 ' + src.short + ' Silver' + (m.silver > 1 ? ' ×' + m.silver : '') + '</div>';
+    if (m.bronze) out += '<div class="meta-tag" style="background:#fdf0e8;color:#a0623c;border-color:#e8c0a0">🥉 ' + src.short + ' Bronze' + (m.bronze > 1 ? ' ×' + m.bronze : '') + '</div>';
+    if (m.copper) out += '<div class="meta-tag" style="background:#fef9f0;color:#9a7240;border-color:#d4b896">🏅 ' + src.short + ' Copper' + (m.copper > 1 ? ' ×' + m.copper : '') + '</div>';
+    return out;
+  }).join('');
+}
+
+// One accordion per archive championship (as WPSC), with a Division column.
+function buildISAMdSection(name, noTitle, noWrapper) {
+  return ISA_MD_SOURCES.map(function(src) { return _mdSection(src, name, noTitle, noWrapper); }).join('');
+}
+// The card for one archive championship, by registry code (KB, BB, WMSC, TANDEM).
+function mdSectionFor(code, name) { return ISA_MD_BY_CODE[code] ? _mdSection(ISA_MD_BY_CODE[code], name, true, true) : ''; }
+function _mdSection(src, name, noTitle, noWrapper) {
+  {
+    var entries = mdEntries(src.key, name);
+    if (!entries.length) return '';
+    var evById = {};
+    mdData(src.key).events.forEach(function(ev) { evById[ev.id] = ev; });
+    var rows = [], medals = { gold: 0, silver: 0, bronze: 0, copper: 0 }, appearances = 0;
+    entries.forEach(function(entry) {
+      Object.keys(medals).forEach(function(k) { medals[k] += (entry.medals[k] || 0); });
+      appearances += entry.appearances || 0;
+      Object.keys(entry.results).forEach(function(eid) {
+        var ev = evById[eid];
+        if (!ev) return;
+        rows.push({ ev: ev, place: entry.results[eid], nat: entry.country,
+                    div: entry.disc_label, _order: entry.disc_order || 0 });
+      });
+    });
+    if (!rows.length) return '';
+    rows.sort(function(a, b) { return (b.ev.year - a.ev.year) || (a._order - b._order); });
+    var acc = buildWJEventAccordion(src.label, rows, cssId(name) + '_' + src.key, buildIsaStatGrid(rows, medals, appearances));
+    return (noTitle ? '' : '<div class="section-title">' + escHtml(src.label) + '</div>')
+      + (noWrapper ? acc : '<div class="event-accordion" style="margin-bottom:8px">' + acc + '</div>');
+  }
+}
+// Archive championships are not in the Athletes Registry yet: look a
+// registry athlete up under every name the registry holds for them.
+function regAllNames(reg) {
+  var seen = {}, out = [];
+  [reg.name].concat.apply([reg.name], Object.values(reg.sources || {})).forEach(function(n) {
+    if (n && !seen[n]) { seen[n] = 1; out.push(n); }
+  });
+  return out;
+}
+function regMdBadges(reg) { return regAllNames(reg).map(function(n) { return buildISAMdBadges(n); }).join(''); }
+function regMdSections(reg) { return regAllNames(reg).map(function(n) { return buildISAMdSection(n, true, true); }).join(''); }
+
 // ══ ISA Events — nations × editions ═══════════════════════════════════════════
 // The nation-side mirror of the WSL events page: rows are nations, columns are
 // editions of one ISA championship, cells are that nation's team placing.
@@ -6391,12 +6706,20 @@ var ISA_EV_SOURCES = [
     data: function() { return typeof ISA_SUP_DATA !== 'undefined' ? ISA_SUP_DATA : null; } },
   { key: 'wpsc', short: 'WPSC', label: 'ISA World Para Surfing Championship',
     data: function() { return typeof ISA_WPSC_DATA !== 'undefined' ? ISA_WPSC_DATA : null; } }
-];
+].concat(ISA_MD_SOURCES.map(function(m) { return { key: m.key, short: m.short, label: m.label, data: m.data }; }));
 
 // A few nations are spelled two ways across the roster and Teams tabs. Folding
 // them here stops one nation splitting into two rows. This is a display-layer
 // patch — the real fix is in the sheet (see the console warning below).
-var ISA_NATION_ALIASES = { 'United States': 'USA', 'Swizerland': 'Switzerland' };
+// 'GB' and 'UK' are the archive's Great Britain (ruling: archive "UK" = Great
+// Britain); 'FRB' is the 1986-90 code for Tahiti (ruling). 'England' is NOT
+// folded: it was a separate ISA member (ruling 28 Nov 2026).
+var ISA_NATION_ALIASES = { 'United States': 'USA', 'Swizerland': 'Switzerland',
+                           'GB': 'Great Britain', 'UK': 'Great Britain', 'FRB': 'Tahiti' };
+// Teams that are not nations: composite Kneeboard teams ("Commonwealth" 2015,
+// "International" 2007). They stay in the championship's own nations matrix but
+// get no ISA Nations page (Aaron's ruling, 28 Nov 2026).
+var ISA_NON_NATION_TEAMS = { 'Commonwealth': true, 'International': true };
 function isaNationName(n) {
   n = (n || '').trim();
   return ISA_NATION_ALIASES[n] || n;
@@ -6637,7 +6960,7 @@ function renderIsaEvents() {
 // athlete rows — 1/2/3/4 = gold/silver/bronze/copper, the ISA's four medals —
 // so nothing here is derived, unlike the nation placings above.
 
-var ISA_EV_ATHLETE_HASH = { wsg: 'isa', wj: 'wj', wlc: 'wlc', sup: 'sup', wpsc: 'wpsc' };
+var ISA_EV_ATHLETE_HASH = { wsg: 'isa', wj: 'wj', wlc: 'wlc', sup: 'sup', wpsc: 'wpsc', kb: 'kb', bb: 'bb', wmsc: 'wmsc', tandem: 'tandem' };
 
 // Which division an athlete row belongs to, per championship. `sort` orders the
 // columns; `group` (where present) gives the roll of honour a two-row header.
@@ -6675,6 +6998,13 @@ var ISA_EV_DIV_DEFS = {
              sort: [typeof a.disc_order === 'number' ? a.disc_order : 99, 0] };
   }
 };
+// The archive championships: one column per division tab, as WPSC.
+ISA_MD_SOURCES.forEach(function(m) {
+  ISA_EV_DIV_DEFS[m.key] = function(a) {
+    var d = a.disc_label || 'Open';
+    return { key: d, label: d, short: d, sort: [typeof a.disc_order === 'number' ? a.disc_order : 99, 0] };
+  };
+});
 
 var _isaEvWinners = {};
 
@@ -6932,6 +7262,16 @@ function setISASub(sub) {
     filterWPSC(document.getElementById('global-search')?.value || '');
     if (wpscSelected) renderWPSCProfile(wpscSelected);
   }
+  ISA_MD_SOURCES.forEach(function(src) {
+    var k = src.key, on = sub === k;
+    ['isa-sub-' + k, 'm-isa-sub-' + k].forEach(function(id) { var b = document.getElementById(id); if (b) b.classList.toggle('active', on); });
+    var v = document.getElementById('isa-subview-' + k);
+    if (v) v.style.display = on ? '' : 'none';
+    if (on) {
+      filterMD(k, document.getElementById('global-search')?.value || '');
+      if (mdState[k].sel) renderMDProfile(k, mdState[k].sel);
+    }
+  });
 }
 
 // ── WJSC gender tab ─────────────────────────────────────────────────────────────
@@ -7058,7 +7398,7 @@ function renderWJProfile(name) {
     + buildISAWsgBadges(name)
     + buildISAWlcBadges(name)
     + buildISASUPBadges(name)
-    + buildISAWpscBadges(name)
+    + buildISAWpscBadges(name) + buildISAMdBadges(name)
     + buildOlympicBadges(name)
     + buildPanAmBadges(name) + buildAsianGamesBadges(name);
 
@@ -7084,14 +7424,24 @@ function isaYearCell(ev) {
   // source sheet (all the pre-2013 events, which were never online).
   // Solid underline = ISA site, dotted = source sheet.
   var href = ev.resultUrl || ev.sheetUrl;
-  if (!href) return String(ev.year);
+  if (!href) return String(ev.year) + isaWsgEraTag(ev);
   var isSheet = !ev.resultUrl;
   return '<a href="' + escHtml(href) + '" target="_blank" rel="noopener"'
     + ' title="' + (isSheet ? 'Open this event&#39;s tab in the source sheet'
                             : 'View results on the ISA site') + '"'
     + ' style="color:inherit;text-decoration:none;border-bottom:1px '
     + (isSheet ? 'dotted #94a3b8' : 'solid #cbd5e1') + '">'
-    + ev.year + '</a>';
+    + ev.year + '</a>' + isaWsgEraTag(ev);
+}
+
+// Junior titles before the first standalone World Juniors (2003) were a
+// division of the World Surfing Championships / Games; generate.py marks those
+// WJSC events with wsgDivision. Aaron's ruling (28 Nov 2026): that history must
+// be shown as WSG-era. Empty for every other event, so 2003+ rows are unchanged.
+function isaWsgEraTag(ev) {
+  if (!ev || !ev.wsgDivision) return '';
+  return '<span class="gs-item-tag" style="margin-left:6px;vertical-align:middle"'
+    + ' title="Junior division of the World Surfing Championships / Games">WSG</span>';
 }
 
 function buildWJEventAccordion(divLabel, myEvents, idSuffix, preBodyHtml) {
@@ -7154,20 +7504,31 @@ function buildISAWjBadges(name) {
   if (!ISA_WJ_DATA || !ISA_WJ_DATA.athletes || !ISA_WJ_DATA.athletes.length) return '';
   var entries = ISA_WJ_DATA.athletes.filter(function(a) { return a.name === name; });
   if (!entries.length) return '';
-  // Aggregate medals across all divisions
-  var medals = entries.reduce(function(acc, e) {
-    acc.gold   += e.medals.gold;
-    acc.silver += e.medals.silver;
-    acc.bronze += e.medals.bronze;
-    acc.copper += e.medals.copper;
-    return acc;
-  }, { gold: 0, silver: 0, bronze: 0, copper: 0 });
-  var parts = [];
-  if (medals.gold)   parts.push('<div class="meta-tag" style="background:#fff8dc;color:#b8860b;border-color:#f0d060">🥇 WJSC Gold'   + (medals.gold   > 1 ? ' ×' + medals.gold   : '') + '</div>');
-  if (medals.silver) parts.push('<div class="meta-tag" style="background:#f4f6f8;color:#607080;border-color:#c8d0da">🥈 WJSC Silver' + (medals.silver > 1 ? ' ×' + medals.silver : '') + '</div>');
-  if (medals.bronze) parts.push('<div class="meta-tag" style="background:#fdf0e8;color:#a0623c;border-color:#e8c0a0">🥉 WJSC Bronze' + (medals.bronze > 1 ? ' ×' + medals.bronze : '') + '</div>');
-  if (medals.copper) parts.push('<div class="meta-tag" style="background:#fef9f0;color:#9a7240;border-color:#d4b896">🏅 WJSC Copper' + (medals.copper > 1 ? ' ×' + medals.copper : '') + '</div>');
-  return parts.join('');
+  var evById = {};
+  (ISA_WJ_DATA.events || []).forEach(function(ev) { evById[ev.id] = ev; });
+  // Aggregate medals across all divisions. Medals won at a WSG-era event
+  // (wsgDivision, before 2003) are counted from the results and badged
+  // "WSG Junior" (ruling 28 Nov 2026); the rest of the sheet's medal count
+  // stays "WJSC".
+  var medals = { gold: 0, silver: 0, bronze: 0, copper: 0 };
+  var wsg    = { gold: 0, silver: 0, bronze: 0, copper: 0 };
+  entries.forEach(function(e) {
+    ['gold', 'silver', 'bronze', 'copper'].forEach(function(k) { medals[k] += (e.medals[k] || 0); });
+    Object.keys(e.results || {}).forEach(function(eid) {
+      var ev = evById[eid], tier = isaMedalTier(e.results[eid]);
+      if (ev && ev.wsgDivision && tier) wsg[tier]++;
+    });
+  });
+  ['gold', 'silver', 'bronze', 'copper'].forEach(function(k) { medals[k] = Math.max(0, medals[k] - wsg[k]); });
+  function badges(m, label) {
+    var p = [];
+    if (m.gold)   p.push('<div class="meta-tag" style="background:#fff8dc;color:#b8860b;border-color:#f0d060">🥇 ' + label + ' Gold'   + (m.gold   > 1 ? ' ×' + m.gold   : '') + '</div>');
+    if (m.silver) p.push('<div class="meta-tag" style="background:#f4f6f8;color:#607080;border-color:#c8d0da">🥈 ' + label + ' Silver' + (m.silver > 1 ? ' ×' + m.silver : '') + '</div>');
+    if (m.bronze) p.push('<div class="meta-tag" style="background:#fdf0e8;color:#a0623c;border-color:#e8c0a0">🥉 ' + label + ' Bronze' + (m.bronze > 1 ? ' ×' + m.bronze : '') + '</div>');
+    if (m.copper) p.push('<div class="meta-tag" style="background:#fef9f0;color:#9a7240;border-color:#d4b896">🏅 ' + label + ' Copper' + (m.copper > 1 ? ' ×' + m.copper : '') + '</div>');
+    return p.join('');
+  }
+  return badges(medals, 'WJSC') + badges(wsg, 'WSG Junior');
 }
 
 // ── WJSC section for CT athlete profiles ────────────────────────────────────────
@@ -7340,7 +7701,7 @@ function renderWLCProfile(name) {
     + buildISAWsgBadges(name)
     + buildISAWjBadges(name)
     + buildISASUPBadges(name)
-    + buildISAWpscBadges(name)
+    + buildISAWpscBadges(name) + buildISAMdBadges(name)
     + buildOlympicBadges(name)
     + buildPanAmBadges(name) + buildAsianGamesBadges(name);
 
@@ -7567,7 +7928,7 @@ function renderSUPProfile(name) {
 
   var tags = nationTags
     + buildISASUPBadges(name)
-    + buildISAWpscBadges(name)
+    + buildISAWpscBadges(name) + buildISAMdBadges(name)
     + buildISAWsgBadges(name)
     + buildISAWjBadges(name)
     + buildISAWlcBadges(name)
@@ -7782,7 +8143,7 @@ function renderWPSCProfile(name) {
   // Para-only athletes render here rather than through renderProfile(), so
   // badges are built explicitly: WPSC first, then every other source.
   var tags = nationTags
-    + buildISAWpscBadges(name)
+    + buildISAWpscBadges(name) + buildISAMdBadges(name)
     + buildISAWsgBadges(name)
     + buildISAWjBadges(name)
     + buildISAWlcBadges(name)
@@ -7852,6 +8213,7 @@ function buildISAWpscSection(name, noTitle, noWrapper) {
   return (noTitle ? '' : '<div class="section-title">ISA World Para Surfing Championship</div>')
     + (noWrapper ? acc : '<div class="event-accordion" style="margin-bottom:8px">' + acc + '</div>');
 }
+
 
 function setISAGender(g) {
   isaGender = g;
@@ -7980,7 +8342,7 @@ function renderISAProfile(name) {
     + buildISAWjBadges(name)
     + buildISAWlcBadges(name)
     + buildISASUPBadges(name)
-    + buildISAWpscBadges(name)
+    + buildISAWpscBadges(name) + buildISAMdBadges(name)
     + buildOlympicBadges(name)
     + buildPanAmBadges(name) + buildAsianGamesBadges(name);
 
@@ -8020,7 +8382,7 @@ var NATION_DISCIPLINES = [
   { key: 'wlc', label: 'ISA World Longboard Championship',      short: 'WLC',    data: function() { return typeof ISA_WLC_DATA !== 'undefined' ? ISA_WLC_DATA : null; } },
   { key: 'sup', label: 'ISA World SUP & Paddleboard Championship', short: 'WSUPPC', data: function() { return typeof ISA_SUP_DATA !== 'undefined' ? ISA_SUP_DATA : null; } },
   { key: 'wpsc', label: 'ISA World Para Surfing Championship', short: 'WPSC', data: function() { return typeof ISA_WPSC_DATA !== 'undefined' ? ISA_WPSC_DATA : null; } }
-];
+].concat(ISA_MD_SOURCES.map(function(m) { return { key: m.key, label: m.label, short: m.short, data: m.data }; }));
 
 // ── Individual (athlete) medals, per nation ─────────────────────────────────
 // The team index below answers "how did this nation's squad place". These
@@ -8040,6 +8402,9 @@ function isaMedalTier(place) { return (place >= 1 && place <= 4) ? ISA_MEDAL_TIE
 function isaDivLabel(a) {
   var g = a.gender === 'women' ? 'Women' : 'Men';
   var lbl = a.div_label || a.disc_label || '';
+  // No settled gender (a Tandem couple, an Open division only): the label alone.
+  // WLC 2013 'Junior' is genderless on purpose: that division was mixed (ruling 28 Nov 2026).
+  if (!a.gender && lbl) return lbl;
   if (!lbl) return g;
   // WPSC division labels already end in Men/Women ("Prone 1 Men"); an Open
   // division ("AS2 Open") still gets the athlete's own gender appended.
@@ -8064,6 +8429,7 @@ function nationsIndex() {
     var evById = {};
     (d.events || []).forEach(function(e) { evById[e.id] = e; });
     d.teams.forEach(function(t) {
+      if (ISA_NON_NATION_TEAMS[isaNationName(t.nation)]) return;
       var n = idx[t.nation] || (idx[t.nation] = {
         nation: t.nation,
         overall: { appearances: 0, best: null, events: 0, medals: { gold: 0, silver: 0, bronze: 0, copper: 0 } },
@@ -8093,7 +8459,7 @@ function nationsIndex() {
     (d.events || []).forEach(function(e) { evById[e.id] = e; });
     d.athletes.forEach(function(a) {
       var nat = isaNationName(a.country);
-      if (!nat) return;
+      if (!nat || ISA_NON_NATION_TEAMS[nat]) return;
       var n = idx[nat];
       if (!n) {
         // No team row for this nation. Today that is only UAE, which has no
@@ -8132,7 +8498,8 @@ function nationsIndex() {
           { name: a.name, gold: 0, silver: 0, bronze: 0, copper: 0, total: 0, src: src.key, year: null });
         ba[tier]++; ba.total++;
         if (ba.year == null || ev.year > ba.year) { ba.year = ev.year; ba.src = src.key; }
-        ind.rows.push({ name: a.name, src: src.key, short: src.short, label: src.label,
+        // A WSG-era junior medal (wsgDivision, before 2003) says so (ruling 28 Nov 2026).
+        ind.rows.push({ name: a.name, src: src.key, short: ev.wsgDivision ? 'WSG Junior' : src.short, label: src.label,
                         ev: ev, place: place, tier: tier, div: isaDivLabel(a) });
       });
     });
@@ -8572,7 +8939,7 @@ if ('serviceWorker' in navigator) {
     // Highlight active item in bottom tab bar (tabs are org-level)
     const currentView = (location.hash.slice(1).split('/')[0]) || 'athletes';
     const orgForTab = (currentView === 'olympics' || currentView === 'panam' || currentView === 'asiangames') ? 'olympics'
-      : (currentView === 'isa' || currentView === 'wj' || currentView === 'wlc' || currentView === 'sup' || currentView === 'wpsc' || currentView === 'nations') ? 'isa'
+      : (currentView === 'isa' || currentView === 'wj' || currentView === 'wlc' || currentView === 'sup' || currentView === 'wpsc' || ISA_MD_BY_KEY[currentView] || currentView === 'nations') ? 'isa'
       : 'wsl';
     document.querySelectorAll('.bottom-tab').forEach(b => {
       b.classList.toggle('active', b.dataset.org === orgForTab);
@@ -8586,7 +8953,7 @@ if ('serviceWorker' in navigator) {
     // for a selected athlete is "#<view>/<name>", so a name segment after the
     // slash is what distinguishes a profile from a bare list view.
     const onMobile  = window.innerWidth <= 768;
-    const onProfile = /^#(athletes|olympics|panam|asiangames|isa|wj|wlc|sup|wpsc|qs|pj)\/.+/.test(location.hash);
+    const onProfile = /^#(athletes|olympics|panam|asiangames|isa|wj|wlc|sup|wpsc|kb|bb|wmsc|tandem|qs|pj)\/.+/.test(location.hash);
     document.querySelectorAll('.athletes-layout').forEach(function (el) {
       el.classList.toggle('mobile-profile', onMobile && onProfile);
     });
@@ -9312,18 +9679,20 @@ window.Heats = (function () {
 window.Prof = (function () {
   'use strict';
   var GROUPS = [['', ['ALL']], ['WSL', ['CT', 'CS', 'LT', 'QS', 'PJ', 'LQS']],
-                ['ISA', ['WSG', 'WJSC', 'WLC', 'SUP', 'WPSC']], ['Games', ['Olympics', 'PanAm', 'AsianGames']]];
+                ['ISA', ['WSG', 'WJSC', 'WLC', 'SUP', 'WPSC', 'KB', 'BB', 'WMSC', 'TANDEM']], ['Games', ['Olympics', 'PanAm', 'AsianGames']]];
   var NAME = { ALL: 'All', CT: 'CT', CS: 'Challenger', LT: 'Longboard Tour', QS: 'QS', PJ: 'Pro Junior', LQS: 'Longboard QS',
                WSG: 'World Surfing Games', WJSC: 'World Juniors', WLC: 'World Longboard', SUP: 'SUP & Paddleboard',
-               WPSC: 'Para Surfing', Olympics: 'Olympics', PanAm: 'Pan Am Games', AsianGames: 'Asian Games' };
+               WPSC: 'Para Surfing', KB: 'Kneeboard', BB: 'Bodyboard', WMSC: 'Masters', TANDEM: 'Tandem', Olympics: 'Olympics', PanAm: 'Pan Am Games', AsianGames: 'Asian Games' };
   var LONG = { CT: 'Championship Tour', CS: 'Challenger Series', LT: 'Longboard Tour', QS: 'Qualifying Series', PJ: 'Pro Junior',
                LQS: 'Longboard Qualifying Series', WSG: 'ISA World Surfing Games', WJSC: 'ISA World Junior Championships',
                WLC: 'ISA World Longboard Championship', SUP: 'ISA World SUP & Paddleboard', WPSC: 'ISA World Para Surfing',
+               KB: 'ISA World Kneeboard Championship', BB: 'ISA World Bodyboard Championship',
+               WMSC: 'ISA World Masters Surfing Championship', TANDEM: 'ISA World Tandem Surfing Championship',
                Olympics: 'Olympic Games', PanAm: 'Pan American Games', AsianGames: 'Asian Games' };
   var ORG = {};
   GROUPS.forEach(function (g) { g[1].forEach(function (s) { ORG[s] = g[0] || 'ALL'; }); });
   var TOURS = { CT: 1, CS: 1, LT: 1 }, QPT = { QS: 'qs', PJ: 'pj', LQS: 'lqs' };
-  var ISA = { WSG: 1, WJSC: 1, WLC: 1, SUP: 1, WPSC: 1 }, GAMES = { Olympics: 1, PanAm: 1, AsianGames: 1 };
+  var ISA = { WSG: 1, WJSC: 1, WLC: 1, SUP: 1, WPSC: 1, KB: 1, BB: 1, WMSC: 1, TANDEM: 1 }, GAMES = { Olympics: 1, PanAm: 1, AsianGames: 1 };
 
   function ds(src) {
     switch (src) {
@@ -9335,6 +9704,7 @@ window.Prof = (function () {
       case 'WLC': return typeof ISA_WLC_DATA !== 'undefined' ? ISA_WLC_DATA : null;
       case 'SUP': return typeof ISA_SUP_DATA !== 'undefined' ? ISA_SUP_DATA : null;
       case 'WPSC': return typeof ISA_WPSC_DATA !== 'undefined' ? ISA_WPSC_DATA : null;
+      case 'KB': case 'BB': case 'WMSC': case 'TANDEM': return ISA_MD_BY_CODE[src].data();
       case 'Olympics': return typeof OLYMPIC_DATA !== 'undefined' ? OLYMPIC_DATA : null;
       case 'PanAm': return typeof PANAM_DATA !== 'undefined' ? PANAM_DATA : null;
       case 'AsianGames': return typeof ASIANGAMES_DATA !== 'undefined' ? ASIANGAMES_DATA : null;
@@ -9416,7 +9786,9 @@ window.Prof = (function () {
   function entries(reg, src) {
     var ck = reg.id + '|' + src;
     if (_ent[ck]) return _ent[ck];
-    var names = ((reg.sources || {})[src]) || [], out = [];
+    // The archive championships are not registry sources yet: every name the
+    // registry holds for this athlete is looked up in them.
+    var names = ((reg.sources || {})[src]) || (ISA_MD_BY_CODE[src] ? regAllNames(reg) : []), out = [];
     try {
       if (TOURS[src]) {
         var D = ds(src);
@@ -9463,7 +9835,8 @@ window.Prof = (function () {
                 out.push({ src: src, name: n, g: row.gender || gOf(reg), year: ev.year, place: p, eid: eid, vkey: vkey(where),
                            venue: first(where) || 'Venue not recorded', loc: where,
                            event: GAMES[src] ? (ev.fullName || ev.name) : ev.year + ' ' + (ev.name || LONG[src]),
-                           url: ev.resultUrl || '', tier: src, div: row.div_label || row.disc_label || '', nation: row.country || '', row: row });
+                           url: ev.resultUrl || '', tier: src, div: row.div_label || row.disc_label || '', nation: row.country || '', row: row,
+                           wsg: !!ev.wsgDivision });   // WSG-era junior result (before 2003)
               });
             });
           });
@@ -9577,7 +9950,7 @@ window.Prof = (function () {
     if (full('CS')) return 'CS';
     if (full('LT')) return 'LT';
     var best = null;
-    [['WSG', 'WJSC', 'WLC', 'SUP', 'WPSC'], ['QS', 'PJ', 'LQS'], ['Olympics', 'PanAm', 'AsianGames'], ['CT', 'CS', 'LT']].some(function (grp) {
+    [['WSG', 'WJSC', 'WLC', 'SUP', 'WPSC', 'KB', 'BB', 'WMSC', 'TANDEM'], ['QS', 'PJ', 'LQS'], ['Olympics', 'PanAm', 'AsianGames'], ['CT', 'CS', 'LT']].some(function (grp) {
       grp.forEach(function (s) { var n = has(reg, s) ? (TOURS[s] ? 1 : stats(entries(reg, s)).events) : 0; if (n && (!best || n > best[1])) best = [s, n]; });
       return !!best;
     });
@@ -9761,7 +10134,7 @@ window.Prof = (function () {
       var w = stats(entries(reg, s)).wins;
       if (w.length) add({ l: NAME[s] + ' wins', v: w.length, s: span(w.map(function (e) { return e.year; })) });
     });
-    ['WSG', 'WJSC', 'WLC', 'SUP', 'WPSC'].forEach(function (s) {
+    ['WSG', 'WJSC', 'WLC', 'SUP', 'WPSC', 'KB', 'BB', 'WMSC', 'TANDEM'].forEach(function (s) {
       var st = stats(entries(reg, s));
       if (st.n) add({ l: NAME[s], v: st.best <= 4 ? medal(s, st.best) : ord(st.best), s: 'best of ' + st.events + ' event' + (st.events !== 1 ? 's' : '') });
     });
@@ -9825,7 +10198,7 @@ window.Prof = (function () {
       add(has(reg, 'CT') ? 52 : 74, w.length, w.length + ' ' + LONG[s] + ' wins' + (big.length ? ', ' + big.length + ' of them at QS 4,000 or higher' : '') + '.',
           span(w.map(function (e) { return e.year; })) + '; ' + E.filter(function (e) { return e.place <= 2; }).length + ' finals in ' + uniq(E.map(function (e) { return e.event; })).length + ' events.', s);
     });
-    ['WSG', 'WJSC', 'WLC', 'SUP', 'WPSC'].forEach(function (s) {
+    ['WSG', 'WJSC', 'WLC', 'SUP', 'WPSC', 'KB', 'BB', 'WMSC', 'TANDEM'].forEach(function (s) {
       var E = entries(reg, s);
       if (!E.length) return;
       var st = stats(E), bestE = E.filter(function (e) { return e.place === st.best; });
@@ -9938,7 +10311,7 @@ window.Prof = (function () {
       if (bl.length < 6) bl.push({ l: 'Years', v: span(st.years), s: st.years.length + ' season' + (st.years.length !== 1 ? 's' : '') });
     }
     html += boxes(bl);
-    html += card('Results, newest first', tiles(E.slice(0, 18), { top: function (e) { return e.year + (e.div && !QPT[sc] ? ' · ' + e.div : ''); }, sub: function (e) { return QPT[sc] ? e.tier + ' · ' + e.venue : e.venue; } }));
+    html += card('Results, newest first', tiles(E.slice(0, 18), { top: function (e) { return e.year + (e.wsg ? ' · WSG' : '') + (e.div && !QPT[sc] ? ' · ' + e.div : ''); }, sub: function (e) { return QPT[sc] ? e.tier + ' · ' + e.venue : e.venue; } }));
     if (st.wins.length && QPT[sc]) html += card('Wins (' + st.wins.length + ')', winsList(ctx, sc, st.wins));
     return html;
   }
@@ -9992,7 +10365,7 @@ window.Prof = (function () {
     var reg = ctx.reg, E = entries(reg, sc), D = ds(sc), team = D && D.teams;
     var rows = E.map(function (e) {
       var m = medal(sc, e.place), t = team ? (team.find(function (x) { return x.nation === e.nation; }) || {}).results : null;
-      return '<tr><td class="b">' + e.year + '</td><td>' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(e.event) + '</a>' : esc(e.event))
+      return '<tr><td class="b">' + e.year + (e.wsg ? isaWsgEraTag({ wsgDivision: true }) : '') + '</td><td>' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(e.event) + '</a>' : esc(e.event))
         + (QPT[sc] ? '<div class="pf-sm">' + esc(e.tier) + '</div>' : '') + '</td><td>' + (e.vkey ? vbtn(ctx.uid, sc, e) : esc(e.venue)) + '</td>'
         + (QPT[sc] ? '' : '<td>' + esc(e.div || '') + '</td>')
         + '<td><span class="pf-cell ' + pcls(e.place) + '">' + e.place + '</span>' + (m ? ' <span class="pf-medal ' + m.toLowerCase() + '">' + m + '</span>' : '') + '</td>'
@@ -10005,6 +10378,7 @@ window.Prof = (function () {
       else if (sc === 'WLC') old = regEach(reg, sc, function (n) { return buildISAWlcSection(n, true, true); });
       else if (sc === 'SUP') old = regEach(reg, sc, function (n) { return buildISASUPSection(n, true, true); });
       else if (sc === 'WPSC') old = regEach(reg, sc, function (n) { return buildISAWpscSection(n, true, true); });
+      else if (ISA_MD_BY_CODE[sc]) old = regAllNames(reg).map(function (n) { return mdSectionFor(sc, n); }).join('');
       else if (sc === 'Olympics') old = regEach(reg, sc, function (n) { return regStripTitle(buildOlympicsSection(n)); });
       else if (sc === 'PanAm') old = regEach(reg, sc, buildRegPanAmCard);
       else if (sc === 'AsianGames') old = regEach(reg, sc, buildRegAgCard);
