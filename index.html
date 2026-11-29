@@ -931,10 +931,10 @@
     <button class="nav-btn" id="isa-sub-wlc" onclick="setISASub('wlc')">WLC</button>
     <button class="nav-btn" id="isa-sub-sup" onclick="setISASub('sup')">WSUPPC</button>
     <button class="nav-btn" id="isa-sub-wpsc" onclick="setISASub('wpsc')">WPSC</button>
-    <button class="nav-btn" id="isa-sub-kb" onclick="setISASub('kb')">Kneeboard</button>
-    <button class="nav-btn" id="isa-sub-bb" onclick="setISASub('bb')">Bodyboard</button>
-    <button class="nav-btn" id="isa-sub-wmsc" onclick="setISASub('wmsc')">Masters</button>
-    <button class="nav-btn" id="isa-sub-tandem" onclick="setISASub('tandem')">Tandem</button>
+    <button class="nav-btn" id="isa-sub-kb" onclick="setISASub('kb')">WKBC</button>
+    <button class="nav-btn" id="isa-sub-bb" onclick="setISASub('bb')">WBBC</button>
+    <button class="nav-btn" id="isa-sub-wmsc" onclick="setISASub('wmsc')">WMSC</button>
+    <button class="nav-btn" id="isa-sub-tandem" onclick="setISASub('tandem')">WTSC</button>
   </nav>
   <nav class="nav" id="oly-subnav" style="display:none">
     <button class="nav-btn active" id="oly-sub-olympics" onclick="setOlySub('olympics')">Olympic Games</button>
@@ -1006,10 +1006,10 @@
   <button class="msn-btn" id="m-isa-sub-wlc" onclick="setISASub('wlc')">WLC</button>
   <button class="msn-btn" id="m-isa-sub-sup" onclick="setISASub('sup')">WSUPPC</button>
   <button class="msn-btn" id="m-isa-sub-wpsc" onclick="setISASub('wpsc')">WPSC</button>
-  <button class="msn-btn" id="m-isa-sub-kb" onclick="setISASub('kb')">Kneeboard</button>
-  <button class="msn-btn" id="m-isa-sub-bb" onclick="setISASub('bb')">Bodyboard</button>
-  <button class="msn-btn" id="m-isa-sub-wmsc" onclick="setISASub('wmsc')">Masters</button>
-  <button class="msn-btn" id="m-isa-sub-tandem" onclick="setISASub('tandem')">Tandem</button>
+  <button class="msn-btn" id="m-isa-sub-kb" onclick="setISASub('kb')">WKBC</button>
+  <button class="msn-btn" id="m-isa-sub-bb" onclick="setISASub('bb')">WBBC</button>
+  <button class="msn-btn" id="m-isa-sub-wmsc" onclick="setISASub('wmsc')">WMSC</button>
+  <button class="msn-btn" id="m-isa-sub-tandem" onclick="setISASub('tandem')">WTSC</button>
 </div>
 
 <!-- Mobile-only ISA Nations nav — separated from the competition tabs above -->
@@ -1738,7 +1738,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261128153335"></script>
+<script src="data.js?v=20261128161756"></script>
 <script src="qspj.js?v=20261029235321" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261128150705" onerror="this.remove()"></script>
 <script src="registry.js?v=20261128150705" onerror="this.remove()"></script>
@@ -1875,7 +1875,7 @@ function _selectAthlete(name) {
 // (Olympic Games, Pan American Games, Asian Games) — via renderProfile(name, panel, reg),
 // with each tour's card looked up under the name that tour uses, from the
 // Athletes Registry (registry.js, written by build_registry.py).
-var REG_ORDER = ['CT', 'CS', 'LT', 'QS', 'PJ', 'LQS', 'WSG', 'WJSC', 'WLC', 'SUP', 'WPSC', 'Olympics', 'PanAm', 'AsianGames'];
+var REG_ORDER = ['CT', 'CS', 'LT', 'QS', 'PJ', 'LQS', 'WSG', 'WJSC', 'WLC', 'SUP', 'WPSC', 'KB', 'BB', 'WMSC', 'Olympics', 'PanAm', 'AsianGames'];
 var _reg = null;
 function regData() {
   if (_reg) return _reg;
@@ -6632,8 +6632,9 @@ function renderMDProfile(key, name) {
 
 // Medal badges for every archive championship, each summed across its
 // divisions; the championship being viewed (firstKey) comes first.
-function buildISAMdBadges(name, firstKey) {
-  var order = ISA_MD_SOURCES.slice().sort(function(a, b) { return (b.key === firstKey) - (a.key === firstKey); });
+function buildISAMdBadges(name, firstKey, onlyKey) {
+  var order = ISA_MD_SOURCES.slice().sort(function(a, b) { return (b.key === firstKey) - (a.key === firstKey); })
+    .filter(function(s) { return !onlyKey || s.key === onlyKey; });
   return order.map(function(src) {
     var entries = mdEntries(src.key, name);
     if (!entries.length) return '';
@@ -6678,8 +6679,12 @@ function _mdSection(src, name, noTitle, noWrapper) {
       + (noWrapper ? acc : '<div class="event-accordion" style="margin-bottom:8px">' + acc + '</div>');
   }
 }
-// Archive championships are not in the Athletes Registry yet: look a
-// registry athlete up under every name the registry holds for them.
+// Kneeboard, Bodyboard and Masters are Athletes Registry sources: a registry
+// athlete's rows there are the names the registry holds for that source.
+// Tandem (couples) is not, and neither is any source a registry.js built
+// before it was added knows: those are looked up under every name the
+// registry holds for the athlete.
+function mdNames(reg, code) { return regKnows(code) ? ((reg.sources || {})[code] || []) : regAllNames(reg); }
 function regAllNames(reg) {
   var seen = {}, out = [];
   [reg.name].concat.apply([reg.name], Object.values(reg.sources || {})).forEach(function(n) {
@@ -6687,8 +6692,16 @@ function regAllNames(reg) {
   });
   return out;
 }
-function regMdBadges(reg) { return regAllNames(reg).map(function(n) { return buildISAMdBadges(n); }).join(''); }
-function regMdSections(reg) { return regAllNames(reg).map(function(n) { return buildISAMdSection(n, true, true); }).join(''); }
+function regMdBadges(reg) {
+  return ISA_MD_SOURCES.map(function(src) {
+    return mdNames(reg, src.code).map(function(n) { return buildISAMdBadges(n, null, src.key); }).join('');
+  }).join('');
+}
+function regMdSections(reg) {
+  return ISA_MD_SOURCES.map(function(src) {
+    return mdNames(reg, src.code).map(function(n) { return _mdSection(src, n, true, true); }).join('');
+  }).join('');
+}
 
 // ══ ISA Events — nations × editions ═══════════════════════════════════════════
 // The nation-side mirror of the WSL events page: rows are nations, columns are
@@ -9786,9 +9799,9 @@ window.Prof = (function () {
   function entries(reg, src) {
     var ck = reg.id + '|' + src;
     if (_ent[ck]) return _ent[ck];
-    // The archive championships are not registry sources yet: every name the
-    // registry holds for this athlete is looked up in them.
-    var names = ((reg.sources || {})[src]) || (ISA_MD_BY_CODE[src] ? regAllNames(reg) : []), out = [];
+    // An archive championship the registry does not hold (Tandem, or an older
+    // registry.js): every name the registry holds for this athlete is looked up in it.
+    var names = ((reg.sources || {})[src]) || (ISA_MD_BY_CODE[src] && !regKnows(src) ? regAllNames(reg) : []), out = [];
     try {
       if (TOURS[src]) {
         var D = ds(src);
@@ -10378,7 +10391,7 @@ window.Prof = (function () {
       else if (sc === 'WLC') old = regEach(reg, sc, function (n) { return buildISAWlcSection(n, true, true); });
       else if (sc === 'SUP') old = regEach(reg, sc, function (n) { return buildISASUPSection(n, true, true); });
       else if (sc === 'WPSC') old = regEach(reg, sc, function (n) { return buildISAWpscSection(n, true, true); });
-      else if (ISA_MD_BY_CODE[sc]) old = regAllNames(reg).map(function (n) { return mdSectionFor(sc, n); }).join('');
+      else if (ISA_MD_BY_CODE[sc]) old = mdNames(reg, sc).map(function (n) { return mdSectionFor(sc, n); }).join('');
       else if (sc === 'Olympics') old = regEach(reg, sc, function (n) { return regStripTitle(buildOlympicsSection(n)); });
       else if (sc === 'PanAm') old = regEach(reg, sc, buildRegPanAmCard);
       else if (sc === 'AsianGames') old = regEach(reg, sc, buildRegAgCard);
