@@ -1738,10 +1738,10 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261128211317"></script>
-<script src="qspj.js?v=20261128204920" onerror="this.remove()"></script>
-<script src="registry-public.js?v=20261128210701" onerror="this.remove()"></script>
-<script src="registry.js?v=20261128210701" onerror="this.remove()"></script>
+<script src="data.js?v=20261129081548"></script>
+<script src="qspj.js?v=20261129070148" onerror="this.remove()"></script>
+<script src="registry-public.js?v=20261129074724" onerror="this.remove()"></script>
+<script src="registry.js?v=20261129074724" onerror="this.remove()"></script>
 <script>
 // DATA moved to data.js.
 // Live tour pointers — default to CT; setWSLTour() swaps them to CS/LT.
@@ -11310,7 +11310,7 @@ window.Sx = (function () {
         rd[1].forEach(function (h) {
           h[2].forEach(function (l) {
             if (ev.src) {                        // a pre-2008 archive heat: counted, its total kept out
-              if (!l[1]) return;
+              if (!l[1] || (h[2].length < 2 && rd[0] !== 'Final')) return;   // shown alone before the final (opponent's lane gone): not a heat in the stats; a lone final still counts
               var sp = by[l[0]] || (by[l[0]] = { n: l[0], h: 0, w: 0, sum: 0, x8: 0, rid: 0, ph: 0 });
               sp.h++; sp.ph = (sp.ph || 0) + 1; if (l[1] === 1) sp.w++;
               return;
