@@ -1738,7 +1738,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261129170409"></script>
+<script src="data.js?v=20261129213212"></script>
 <script src="qspj.js?v=20261129070148" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261129074724" onerror="this.remove()"></script>
 <script src="registry.js?v=20261129074724" onerror="this.remove()"></script>
@@ -9272,41 +9272,26 @@ window.Heats = (function () {
     return '<a class="ht-wsl" href="https://www.worldsurfleague.com/events/' + esc(u[0]) + '/results' + (q.length ? '?' + q.join('&') : '')
       + '" target="_blank" rel="noopener" title="Open this round on worldsurfleague.com">' + text + '</a>';
   }
-  // A heat of an event decided by the judges' votes (ev.vote, set by heats_build.py):
-  // its figures are each surfer's count of the judges (5, 4.5, 3), not points, and
-  // are shown as printed. The test is heats_build's own (at most 7, in halves), so a
-  // heat of such an event that was scored (1989 Biarritz women, a quarterfinal of
-  // 70 to 58.5) keeps its totals.
-  function voteHeat(ev, h) {
-    return !!(ev && ev.vote) && h[2].every(function (l) { return l[2] == null || (l[2] <= 7 && l[2] * 2 === Math.floor(l[2] * 2)); });
-  }
   function drawHtml(ev) {
     if (ev.lb) return boardHtml(ev);
     var rounds = ev.r.slice().reverse();
-    var anyWaves = false, anyScored = false;
+    var anyWaves = false;
     var html = rounds.map(function (r) {
       return '<div class="ht-round">' + wslLink(ev.u, r[0], esc(r[0])) + '</div><div class="ht-heats">' + r[1].map(function (h) {
         var lanes = h[2].slice().sort(function (a, b) { return (a[1] || 99) - (b[1] || 99); });
         var hasWaves = lanes.some(function (l) { return l[3] && l[3].length; });
-        var votes = voteHeat(ev, h);
         anyWaves = anyWaves || hasWaves;
-        anyScored = anyScored || (!votes && lanes.some(function (l) { return l[2] != null; }));
         return '<div class="ht-heat' + (hasWaves ? ' has-waves' : '') + '"' + (hasWaves ? ' onclick="Heats.toggleHeat(this, event)"' : '') + '>'
           + (r[1].length > 1 ? '<div class="ht-heat-no">Heat ' + h[0] + '</div>' : '')
           + lanes.map(function (l) {
               var waves = (l[3] || []).map(function (w) { return '<span class="ht-wave' + (w[1] ? ' cnt' : '') + '">' + fmt(w[0]) + '</span>'; }).join('');
               return '<div class="ht-lane' + (l[1] === 1 && l[2] != null ? ' won' : '') + '"><span class="ht-nm">' + who(l[0])
-                + (l[4] ? '<span class="ht-int" title="Interference">INT</span>' : '') + '</span>'
-                + (votes ? '<span class="ht-sc ht-votes" title="Judges\' votes">' + (l[2] == null ? '–' : String(l[2])) : '<span class="ht-sc">' + fmt(l[2])) + '</span></div>'
+                + (l[4] ? '<span class="ht-int" title="Interference">INT</span>' : '') + '</span><span class="ht-sc">' + fmt(l[2]) + '</span></div>'
                 + (waves ? '<div class="ht-waves">' + waves + '</div>' : '');
             }).join('')
           + '</div>';
       }).join('') + '</div>';
     }).join('');
-    if (ev.vote)
-      return '<div class="ht-note">Judges\' votes' + (anyScored ? ', and heat totals where a heat was scored,' : '') + ' from '
-        + ({ pdf: 'the results PDF', 'wsl-old': 'the WSL\'s archive page', merged: 'the WSL\'s archive page and the results PDF' }[ev.src] || 'the archive')
-        + ': each surfer\'s count of the judges (a 5–0 or 3–2 decision), not points. Placings are the archive\'s own.</div>' + html;
     return '<div class="ht-note">Heat totals' + (anyWaves ? ' and waves (tap a heat; the two counting waves are dark)' : '')
       + ' from the WSL. Placings are the archive\'s own.</div>' + html;
   }
@@ -9694,8 +9679,7 @@ window.Heats = (function () {
 
   return { results: results, profile: profile, toggleHeat: toggleHeat, openCard: openCard, filterH2H: filterH2H,
            records: records, setRecord: setRecord, venueHeats: venueHeats, h2h: h2h, season: season, sortSeason: sortSeason,
-           load: load, db: db, loadFor: loadFor, cardFor: cardFor, forTour: forTour, heatsOf: heatsOf, duelsOf: duelsOf, cardHtml: cardHtml,
-           drawHtml: drawHtml, voteHeat: voteHeat };
+           load: load, db: db, loadFor: loadFor, cardFor: cardFor, forTour: forTour, heatsOf: heatsOf, duelsOf: duelsOf, cardHtml: cardHtml };
 })();
 </script>
 <script>
@@ -11111,7 +11095,7 @@ window.Ex = (function () {
         return '<div><div class="ex-bl" style="margin-bottom:6px">' + esc(rd[0]) + '</div>' + rd[1].map(function (h) {
           return '<div class="ex-heat">' + h[2].slice().sort(function (a, b) { return (a[1] || 9) - (b[1] || 9); }).map(function (l) {
             var cw = (l[3] || []).filter(function (w) { return w[1]; }).map(function (w) { return w[0].toFixed(2); }).join(' + ');
-            return '<div class="ex-heat-row' + (l[1] === 1 ? ' win' : '') + '"><span>' + who(l[0]) + '</span><span><span class="ex-waves">' + cw + '</span> <b>' + (l[2] == null ? (ev.src ? (l[1] === 1 && !ev.vote ? 'Won' : '') : '–') : Heats.voteHeat(ev, h) ? String(l[2]) : l[2].toFixed(2)) + '</b></span></div>';
+            return '<div class="ex-heat-row' + (l[1] === 1 ? ' win' : '') + '"><span>' + who(l[0]) + '</span><span><span class="ex-waves">' + cw + '</span> <b>' + (l[2] == null ? (ev.src ? (l[1] === 1 && !ev.vote ? 'Won' : '') : '–') : ev.vote ? String(l[2]) : l[2].toFixed(2)) + '</b></span></div>';
           }).join('') + '</div>';
         }).join('') + '</div>';
       }).join('') + '</div>' + (ev.abs && ev.abs.length ? '<div class="ex-dim" style="font-size:0.75rem;margin-top:10px">The WSL\'s page for this event leaves out ' + ev.abs.map(esc).join(', ') + ', and no results PDF fills the gap: their heats are not shown.</div>' : '') + '</div>';
