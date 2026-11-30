@@ -1738,7 +1738,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261129215251"></script>
+<script src="data.js?v=20261130091445"></script>
 <script src="qspj.js?v=20261129070148" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261129074724" onerror="this.remove()"></script>
 <script src="registry.js?v=20261129074724" onerror="this.remove()"></script>
@@ -6725,10 +6725,11 @@ var ISA_EV_SOURCES = [
 // them here stops one nation splitting into two rows. This is a display-layer
 // patch — the real fix is in the sheet (see the console warning below).
 // 'GB' and 'UK' are the archive's Great Britain (ruling: archive "UK" = Great
-// Britain); 'FRB' is the 1986-90 code for Tahiti (ruling). 'England' is NOT
-// folded: it was a separate ISA member (ruling 28 Nov 2026).
+// Britain); 'FRB' is the 1986-90 code of the France B squad, filed under France
+// (ruling 30 Nov 2026). 'England' is NOT folded: it was a separate ISA member
+// (ruling 28 Nov 2026).
 var ISA_NATION_ALIASES = { 'United States': 'USA', 'Swizerland': 'Switzerland',
-                           'GB': 'Great Britain', 'UK': 'Great Britain', 'FRB': 'Tahiti' };
+                           'GB': 'Great Britain', 'UK': 'Great Britain', 'FRB': 'France' };
 // Teams that are not nations: composite Kneeboard teams ("Commonwealth" 2015,
 // "International" 2007). They stay in the championship's own nations matrix but
 // get no ISA Nations page (Aaron's ruling, 28 Nov 2026).
@@ -6736,6 +6737,17 @@ var ISA_NON_NATION_TEAMS = { 'Commonwealth': true, 'International': true };
 function isaNationName(n) {
   n = (n || '').trim();
   return ISA_NATION_ALIASES[n] || n;
+}
+// A squad: one of two or more teams a nation entered in the same edition, each
+// printed under its own name ("France A", "France B" at the WSG 1986-1990).
+// generate.py (ISA_TEAM_SQUADS) marks its team record with squad {of, years};
+// a placing in those years belongs to that nation, under the squad's own label
+// (ruling 30 Nov 2026). -> the nation for this team's placing at eid, or null.
+function isaSquadOf(t, eid) {
+  var sq = t && t.squad;
+  if (!sq || !sq.of) return null;
+  var y = parseInt(String(eid).split('-').pop(), 10);
+  return (sq.years || []).indexOf(y) >= 0 ? isaNationName(sq.of) : null;
 }
 
 var ISA_EV_STAT_COLS = [
@@ -6779,6 +6791,8 @@ function isaEventsIndex(srcKey) {
   var recorded = {};
   (d.teams || []).forEach(function(t) {
     var r = row(isaNationName(t.nation));
+    // A squad stays a line of its own, as printed, but links to its nation's page.
+    if (t.squad && t.squad.of) r.squadOf = isaNationName(t.squad.of);
     ['gold', 'silver', 'bronze', 'copper', 'team'].forEach(function(k) {
       r.medals[k] += (t.medals && t.medals[k]) || 0;
     });
@@ -6879,6 +6893,13 @@ function isaEvPlaceClass(p) {
   return p === 1 ? 'place-1' : p === 2 ? 'place-2' : p === 3 ? 'place-3' : p <= 5 ? 'place-top5' : '';
 }
 
+// Nations in the matrix: a squad's line counts as its nation, not as one more.
+function isaEvNationCount(idx) {
+  var seen = {};
+  idx.nations.forEach(function(r) { seen[r.squadOf || r.nation] = true; });
+  return Object.keys(seen).length;
+}
+
 function renderIsaEvents() {
   var wrap = document.getElementById('isaev-wrap');
   if (!wrap) return;
@@ -6906,7 +6927,7 @@ function renderIsaEvents() {
   var widgets = '<div class="ev-widget-cards">'
     + card('Editions', idx.eventsWithData.length,
            idx.eventsWithData.length ? idx.eventsWithData[idx.eventsWithData.length - 1].year + '–' + idx.eventsWithData[0].year : '')
-    + card('Nations', idx.nations.length, 'all-time')
+    + card('Nations', isaEvNationCount(idx), 'all-time')
     + card('Most golds', nationFlag(mostGold.nation) + escHtml(mostGold.nation), mostGold.stats.gold + ' gold', true)
     + card('Most editions', nationFlag(mostApps.nation) + escHtml(mostApps.nation), mostApps.stats.apps + ' entered', true)
     + '</div>';
@@ -6950,8 +6971,8 @@ function renderIsaEvents() {
         + (hit.derived ? ' title="Derived from individual results — no official team standing recorded for this edition"' : '')
         + '>' + hit.place + '</td>';
     }).join('');
-    return '<tr><td><a class="athlete-link" href="#nations/' + encodeURIComponent(r.nation)
-      + '" style="display:block">' + nationFlag(r.nation) + escHtml(r.nation) + '</a></td>'
+    return '<tr><td><a class="athlete-link" href="#nations/' + encodeURIComponent(r.squadOf || r.nation)
+      + '" style="display:block">' + nationFlag(r.squadOf || r.nation) + escHtml(r.nation) + '</a></td>'
       + statCells + yearCells + '</tr>';
   }).join('');
 
@@ -7186,8 +7207,8 @@ function renderIsaEvEdition(idx, eid) {
     var sq  = r.squads[eid];
     return '<tr>'
       + '<td class="' + isaEvPlaceClass(hit.place) + '" style="font-weight:700">' + hit.place + '</td>'
-      + '<td><a class="athlete-link" href="#nations/' + encodeURIComponent(r.nation) + '">'
-      + nationFlag(r.nation) + escHtml(r.nation) + '</a></td>'
+      + '<td><a class="athlete-link" href="#nations/' + encodeURIComponent(r.squadOf || r.nation) + '">'
+      + nationFlag(r.squadOf || r.nation) + escHtml(r.nation) + '</a></td>'
       + '<td class="stat-col">' + (sq ? sq.count : '–') + '</td>'
       + '<td class="stat-col">' + (sq && sq.best != null ? isaPlaceLabel(sq.best) : '–') + '</td>'
       + '</tr>';
@@ -7463,8 +7484,16 @@ function buildWJEventAccordion(divLabel, myEvents, idSuffix, preBodyHtml) {
   var chevId = 'wjchev__' + idSuffix;
   var best = myEvents.reduce(function(b, r) { return r.place < b ? r.place : b; }, 9999);
   var bestCls = best === 1 ? 'w' : best === 2 ? 'ru' : best <= 4 ? 'sf' : best <= 8 ? 'qf' : 'ev';
+  // Two squads of one nation at one edition (r.squad, the Nations page) are one
+  // appearance; every other caller counts its rows, as before.
+  var nApps = myEvents.length;
+  if (myEvents.some(function(r) { return !!r.squad; })) {
+    var eds = {};
+    myEvents.forEach(function(r) { eds[r.ev && r.ev.id != null ? r.ev.id : String(r.ev && r.ev.year)] = true; });
+    nApps = Object.keys(eds).length;
+  }
   var chips = '<span class="chip ' + bestCls + '">Best ' + isaPlaceLabel(best) + '</span>'
-    + '<span class="chip ev">' + myEvents.length + ' appearance' + (myEvents.length !== 1 ? 's' : '') + '</span>';
+    + '<span class="chip ev">' + nApps + ' appearance' + (nApps !== 1 ? 's' : '') + '</span>';
   // A Nation column appears only when the caller supplies a per-result nation
   // (r.nat), so the nations view and any other caller keep the old three columns.
   var hasNat = myEvents.some(function(r) { return !!r.nat; });
@@ -7485,7 +7514,9 @@ function buildWJEventAccordion(divLabel, myEvents, idSuffix, preBodyHtml) {
       + '<td' + (hasDiv ? ' class="er-loc-col"' : '') + ' style="padding:9px 14px;font-size:0.78rem;color:#5a7090;border-bottom:1px solid #f1f5f9;overflow:hidden;text-overflow:ellipsis">' + r.ev.location + '</td>'
       + (hasDiv ? '<td style="padding:9px 14px;font-size:0.78rem;font-weight:600;color:#334155;border-bottom:1px solid #f1f5f9;overflow-wrap:anywhere" title="' + escHtml(r.div || '') + '">' + escHtml(r.div || '') + '</td>' : '')
       + (hasNat ? '<td style="padding:9px 14px;font-size:0.72rem;font-weight:700;letter-spacing:0.06em;color:#334155;border-bottom:1px solid #f1f5f9;overflow:hidden;text-overflow:ellipsis">' + isaNationCell(r.nat) + '</td>' : '')
-      + '<td style="padding:9px 14px;font-weight:700;font-size:0.85rem;border-bottom:1px solid #f1f5f9;color:' + col + '">' + isaPlaceLabel(place) + '</td>'
+      + '<td style="padding:9px 14px;font-weight:700;font-size:0.85rem;border-bottom:1px solid #f1f5f9;color:' + col + '">'
+      + (r.squad ? '<span class="isa-squad" style="white-space:nowrap">' + escHtml(r.squad) + '</span> <span style="white-space:nowrap">\u2014 '
+                 + isaPlaceLabel(place) + '</span>' : isaPlaceLabel(place)) + '</td>'
       + '</tr>';
   }).join('');
   return '<div class="er">'
@@ -8441,8 +8472,27 @@ function nationsIndex() {
     if (!d || !d.teams || !d.teams.length) return;
     var evById = {};
     (d.events || []).forEach(function(e) { evById[e.id] = e; });
+    var squads = [];
     d.teams.forEach(function(t) {
       if (ISA_NON_NATION_TEAMS[isaNationName(t.nation)]) return;
+      if (t.squad) {
+        // A squad's placings in its squad years go on its nation's page (below);
+        // any other placing stays the squad's own, medals counted from places.
+        var filed = {}, own = {}, nOwn = 0;
+        Object.keys(t.results || {}).forEach(function(eid) {
+          if (isaSquadOf(t, eid)) filed[eid] = t.results[eid];
+          else { own[eid] = t.results[eid]; nOwn++; }
+        });
+        squads.push({ t: t, results: filed });
+        if (!nOwn) return;
+        var om = { gold: 0, silver: 0, bronze: 0, copper: 0, team: 0 };
+        Object.keys(own).forEach(function(eid) {
+          var tier = isaMedalTier(own[eid]);
+          if (tier) { om[tier]++; om.team++; }
+        });
+        var op = Object.keys(own).map(function(eid) { return own[eid]; });
+        t = { nation: t.nation, appearances: nOwn, best: Math.min.apply(null, op), medals: om, results: own };
+      }
       var n = idx[t.nation] || (idx[t.nation] = {
         nation: t.nation,
         overall: { appearances: 0, best: null, events: 0, medals: { gold: 0, silver: 0, bronze: 0, copper: 0 } },
@@ -8459,6 +8509,44 @@ function nationsIndex() {
       ov.events += pairs.length;
       ['gold', 'silver', 'bronze', 'copper'].forEach(function(k) { ov.medals[k] += (t.medals && t.medals[k]) || 0; });
       if (t.best != null) ov.best = (ov.best == null) ? t.best : Math.min(ov.best, t.best);
+    });
+    // Squads, filed under their nation: each placing is a line of its own,
+    // labelled with the squad's name; an edition counts once as an appearance
+    // however many squads the nation entered; a medal counts from the place.
+    squads.forEach(function(s) {
+      var eids = Object.keys(s.results).filter(function(eid) { return s.results[eid] > 0; });
+      if (!eids.length) return;
+      var nat = isaSquadOf(s.t, eids[0]);
+      var n = idx[nat] || (idx[nat] = {
+        nation: nat,
+        overall: { appearances: 0, best: null, events: 0, medals: { gold: 0, silver: 0, bronze: 0, copper: 0 } },
+        disciplines: {}
+      });
+      var dd = n.disciplines[src.key];
+      if (!dd) dd = n.disciplines[src.key] = { key: src.key, label: src.label, pairs: [],
+        team: { nation: nat, appearances: 0, best: null, results: {} } };
+      if (!dd.squads) {
+        // A copy: the nation's own team record (the data) is never changed.
+        var tm = dd.team, m0 = tm.medals || {};
+        dd.team = { nation: tm.nation, appearances: tm.appearances || 0, best: tm.best, results: tm.results,
+                    medals: { gold: m0.gold || 0, silver: m0.silver || 0, bronze: m0.bronze || 0,
+                              copper: m0.copper || 0, team: m0.team || 0 } };
+        dd.squads = true;
+      }
+      var ov = n.overall;
+      eids.forEach(function(eid) {
+        var place = s.results[eid];
+        var ev = evById[eid] || { id: eid, year: parseInt((eid.split('-')[1] || '0'), 10), location: '' };
+        var newEdition = !dd.pairs.some(function(p) { return p.ev.id === eid; });
+        dd.pairs.push({ ev: ev, place: place, squad: s.t.nation });
+        if (newEdition) { dd.team.appearances++; ov.appearances++; }
+        ov.events++;
+        var tier = isaMedalTier(place);
+        if (tier) { ov.medals[tier]++; dd.team.medals[tier]++; dd.team.medals.team++; }
+        if (dd.team.best == null || place < dd.team.best) dd.team.best = place;
+        if (ov.best == null || place < ov.best) ov.best = place;
+      });
+      dd.pairs.sort(function(a, b) { return (b.ev.year - a.ev.year) || (a.place - b.place); });
     });
   });
   // ── Second pass: individual medals ────────────────────────────────────────
@@ -9163,6 +9251,7 @@ if ('serviceWorker' in navigator) {
   .ht-lane a { color: inherit; text-decoration: none; }
   .ht-lane a:hover { text-decoration: underline; }
   .ht-sc { font-variant-numeric: tabular-nums; flex-shrink: 0; }
+  .ht-lone { font-size: 0.6rem; color: #94a3b8; font-style: italic; line-height: 1.4; }
   .ht-int { color: #b91c1c; font-size: 0.56rem; font-weight: 800; margin-left: 4px; }
   .ht-waves { display: none; margin: 2px 0 4px; flex-wrap: wrap; gap: 3px; }
   .ht-heat.open .ht-waves { display: flex; }
@@ -9280,10 +9369,17 @@ window.Heats = (function () {
   function voteHeat(ev, h) {
     return !!(ev && ev.vote) && h[2].every(function (l) { return l[2] == null || (l[2] <= 7 && l[2] * 2 === Math.floor(l[2] * 2)); });
   }
+  // An event's whole draw, round by round. An archive event (ev.src: read from a
+  // results PDF and/or the WSL's archive page, before 2008) is drawn as its
+  // source gives it: a lane with no total shows "Won" for the heat's winner (as
+  // the Final rounds panel does; a judges' votes heat keeps its "–"), a heat
+  // shown with one surfer says so, and the note names the source. A WSL event
+  // (2008 on) is drawn as before, but for that one-surfer line.
+  var SRC_NAME = { pdf: 'the results PDF', 'wsl-old': 'the WSL\'s archive page', merged: 'the WSL\'s archive page and the results PDF' };
   function drawHtml(ev) {
     if (ev.lb) return boardHtml(ev);
-    var rounds = ev.r.slice().reverse();
-    var anyWaves = false, anyScored = false;
+    var rounds = ev.r.slice().reverse(), arch = !!ev.src;
+    var anyWaves = false, anyScored = false, anyBlank = false;
     var html = rounds.map(function (r) {
       return '<div class="ht-round">' + wslLink(ev.u, r[0], esc(r[0])) + '</div><div class="ht-heats">' + r[1].map(function (h) {
         var lanes = h[2].slice().sort(function (a, b) { return (a[1] || 99) - (b[1] || 99); });
@@ -9291,22 +9387,32 @@ window.Heats = (function () {
         var votes = voteHeat(ev, h);
         anyWaves = anyWaves || hasWaves;
         anyScored = anyScored || (!votes && lanes.some(function (l) { return l[2] != null; }));
+        anyBlank = anyBlank || (arch && lanes.some(function (l) { return l[2] == null; }));
         return '<div class="ht-heat' + (hasWaves ? ' has-waves' : '') + '"' + (hasWaves ? ' onclick="Heats.toggleHeat(this, event)"' : '') + '>'
           + (r[1].length > 1 ? '<div class="ht-heat-no">Heat ' + h[0] + '</div>' : '')
           + lanes.map(function (l) {
               var waves = (l[3] || []).map(function (w) { return '<span class="ht-wave' + (w[1] ? ' cnt' : '') + '">' + fmt(w[0]) + '</span>'; }).join('');
-              return '<div class="ht-lane' + (l[1] === 1 && l[2] != null ? ' won' : '') + '"><span class="ht-nm">' + who(l[0])
+              var sc = l[2] != null ? (votes ? String(l[2]) : fmt(l[2])) : votes ? '–' : arch ? (l[1] === 1 ? 'Won' : '') : fmt(l[2]);
+              return '<div class="ht-lane' + (l[1] === 1 && (l[2] != null || arch) ? ' won' : '') + '"><span class="ht-nm">' + who(l[0])
                 + (l[4] ? '<span class="ht-int" title="Interference">INT</span>' : '') + '</span>'
-                + (votes ? '<span class="ht-sc ht-votes" title="Judges\' votes">' + (l[2] == null ? '–' : String(l[2])) : '<span class="ht-sc">' + fmt(l[2])) + '</span></div>'
+                + (votes ? '<span class="ht-sc ht-votes" title="Judges\' votes">' : '<span class="ht-sc">') + sc + '</span></div>'
                 + (waves ? '<div class="ht-waves">' + waves + '</div>' : '');
             }).join('')
+          + (lanes.length === 1 ? '<div class="ht-lone">Opponent not shown</div>' : '')
           + '</div>';
       }).join('') + '</div>';
     }).join('');
+    var src = SRC_NAME[ev.src] || 'the archive', gv = ev.src === 'merged' ? ' give' : ' gives';
+    var tail = arch ? ' Only the rounds and heats ' + src + gv + ' are shown.'
+      + (ev.abs && ev.abs.length ? ' The WSL\'s page for this event leaves out ' + ev.abs.map(esc).join(', ') + ', and no results PDF fills the gap: their lanes are missing from the heats below.' : '') : '';
     if (ev.vote)
       return '<div class="ht-note">Judges\' votes' + (anyScored ? ', and heat totals where a heat was scored,' : '') + ' from '
-        + ({ pdf: 'the results PDF', 'wsl-old': 'the WSL\'s archive page', merged: 'the WSL\'s archive page and the results PDF' }[ev.src] || 'the archive')
-        + ': each surfer\'s count of the judges (a 5–0 or 3–2 decision), not points. Placings are the archive\'s own.</div>' + html;
+        + src + ': each surfer\'s count of the judges (a 5–0 or 3–2 decision), not points.'
+        + (anyBlank ? ' Where a heat has no figures, its winner is in bold.' : '') + ' Placings are the archive\'s own.' + tail + '</div>' + html;
+    if (arch)
+      return '<div class="ht-note">' + (anyScored ? 'Heat totals from ' + src + ', on the scale of their day' + (anyBlank ? '; where a surfer has no total, the heat\'s winner is marked' : '') + '.'
+        : 'Heats from ' + src + ', which' + gv + ' no heat totals: each heat\'s winner is marked.')
+        + ' Placings are the archive\'s own.' + tail + '</div>' + html;
     return '<div class="ht-note">Heat totals' + (anyWaves ? ' and waves (tap a heat; the two counting waves are dark)' : '')
       + ' from the WSL. Placings are the archive\'s own.</div>' + html;
   }
@@ -10749,6 +10855,13 @@ window.Prof = (function () {
   .ex-rounds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
   .ex-places { display: flex; flex-direction: column; gap: 6px; font-size: 0.82rem; }
   .ex-places b { display: inline-block; min-width: 44px; color: #001834; }
+  .ex-draw { margin-top: 14px; padding-top: 14px; border-top: 1px solid #f1f5f9; }
+  .ex-panel > .ex-draw:first-child { margin-top: 0; padding-top: 0; border-top: none; }
+  .ex-draw-btn { display: inline-flex; align-items: center; gap: 10px; }
+  .ex-draw-n { font-size: 0.72rem; font-weight: 600; color: #64748b; }
+  .ex-draw-chev { font-size: 0.7rem; color: #64748b; transition: transform .15s; }
+  .ex-draw-btn.open .ex-draw-chev { transform: rotate(180deg); }
+  .ex-draw-body { margin-top: 12px; }
   .ex-ghost { min-height: 44px; padding: 0 14px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; font-family: inherit; font-size: 0.82rem; font-weight: 700; color: #001834; cursor: pointer; }
   @media (max-width: 720px) {
     .ex-head { padding: 18px 16px; border-radius: 0; }
@@ -11106,7 +11219,8 @@ window.Ex = (function () {
       Object.keys(Y).forEach(function (k) { if (k.slice(-1) === GK[g] && Y[k].n === nm) key = k; });
       box = document.getElementById('ex-bracket'); if (!box || box.getAttribute('data-k') !== y + g) return;
       var ev = key && Y[key], rounds = ev && ev.r ? ev.r.filter(function (x) { return /quarter|semi|final|title|match/i.test(x[0]); }) : [];
-      if (!rounds.length) { box.innerHTML = '<div class="ex-note">No heat scores are held for this edition.</div>'; return; }
+      var full = drawCtl(t, ev, y + g);
+      if (!rounds.length) { box.innerHTML = full ? '<div class="ex-panel">' + full + '</div>' : '<div class="ex-note">No heat scores are held for this edition.</div>'; return; }
       box.innerHTML = '<div class="ex-panel"><span class="ex-h">Final rounds <span class="ex-since">' + (ev.src ? ({ pdf: 'From the results PDF', 'wsl-old': 'From the WSL\'s archive page', merged: 'From the WSL\'s archive page and the results PDF' }[ev.src] || 'From the archive') + (ev.vote ? ', judges\' votes' : ev.tot ? ', totals on the scale of the day' : ', places only') : 'Counting waves shown') + '</span></span><div class="ex-rounds">' + rounds.map(function (rd) {
         return '<div><div class="ex-bl" style="margin-bottom:6px">' + esc(rd[0]) + '</div>' + rd[1].map(function (h) {
           return '<div class="ex-heat">' + h[2].slice().sort(function (a, b) { return (a[1] || 9) - (b[1] || 9); }).map(function (l) {
@@ -11114,8 +11228,37 @@ window.Ex = (function () {
             return '<div class="ex-heat-row' + (l[1] === 1 ? ' win' : '') + '"><span>' + who(l[0]) + '</span><span><span class="ex-waves">' + cw + '</span> <b>' + (l[2] == null ? (ev.src ? (l[1] === 1 && !ev.vote ? 'Won' : '') : '–') : Heats.voteHeat(ev, h) ? String(l[2]) : l[2].toFixed(2)) + '</b></span></div>';
           }).join('') + '</div>';
         }).join('') + '</div>';
-      }).join('') + '</div>' + (ev.abs && ev.abs.length ? '<div class="ex-dim" style="font-size:0.75rem;margin-top:10px">The WSL\'s page for this event leaves out ' + ev.abs.map(esc).join(', ') + ', and no results PDF fills the gap: their heats are not shown.</div>' : '') + '</div>';
+      }).join('') + '</div>' + (ev.abs && ev.abs.length ? '<div class="ex-dim" style="font-size:0.75rem;margin-top:10px">The WSL\'s page for this event leaves out ' + ev.abs.map(esc).join(', ') + ', and no results PDF fills the gap: their heats are not shown.</div>' : '') + full + '</div>';
     }).catch(function () { var b = document.getElementById('ex-bracket'); if (b) b.innerHTML = '<div class="ex-note">The heats could not be loaded.</div>'; });
+  }
+  // The edition's whole draw (every round and heat), opened from the Final rounds
+  // panel: Championship Tour only, and only when the edition has heats. Drawn
+  // on first open from the year's heat file, already loaded for the panel.
+  var drawEv = null;
+  function drawCtl(t, ev, k) {
+    drawEv = null;
+    if (t !== 'ct' || !ev || !window.Heats || !Heats.drawHtml) return '';
+    var nR = (ev.lb || ev.r || []).length, nH = ev.lb ? 0 : (ev.r || []).reduce(function (a, r) { return a + r[1].length; }, 0);
+    if (!nR || (!ev.lb && !nH)) return '';
+    drawEv = { k: k, ev: ev };
+    var what = ev.lb ? 'All leaderboards' : 'Full draw', cnt = nR + (nR === 1 ? ' round' : ' rounds') + (ev.lb ? '' : ' · ' + nH + (nH === 1 ? ' heat' : ' heats'));
+    return '<div class="ex-draw"><button type="button" class="ex-ghost ex-draw-btn" aria-expanded="false" aria-controls="ex-draw-body" data-label="' + what + '" onclick="Ex.draw(this)">'
+      + '<span class="ex-draw-l">' + what + '</span><span class="ex-draw-n">' + cnt + '</span><span class="ex-draw-chev" aria-hidden="true">▾</span></button>'
+      + '<div class="ex-draw-body" id="ex-draw-body" hidden></div></div>';
+  }
+  function draw(btn) {
+    var body = document.getElementById('ex-draw-body'), box = document.getElementById('ex-bracket');
+    if (!body || !box) return;
+    var open = body.hidden;
+    if (open && !body.firstChild) {
+      if (!drawEv || drawEv.k !== box.getAttribute('data-k')) return;
+      try { body.innerHTML = Heats.drawHtml(drawEv.ev); }
+      catch (e) { body.innerHTML = '<div class="ht-note">The draw could not be shown.</div>'; }
+    }
+    body.hidden = !open;
+    btn.setAttribute('aria-expanded', String(open));
+    btn.classList.toggle('open', open);
+    btn.querySelector('.ex-draw-l').textContent = open ? 'Hide ' + btn.getAttribute('data-label').toLowerCase() : btn.getAttribute('data-label');
   }
   function nationOf(n) {
     var v = typeof getAthleteNation === 'function' ? getAthleteNation(n) : ((D().athletes[n] || {}).nation || '');
@@ -11182,7 +11325,8 @@ window.Ex = (function () {
     sort: function (k) { if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = k === 'ed' ? -1 : 1; } show(); },
     sub: function (s) { st.sub = s; show(); },
     ssort: function (k) { if (st.ss === k) st.sd = -st.sd; else { st.ss = k; st.sd = (k === 'name' || k === 'best' || k === 'avg') ? 1 : -1; } show(); },
-    ed: function (y, g) { st.edY = y; if (g) st.edG = g; show(); }
+    ed: function (y, g) { st.edY = y; if (g) st.edG = g; show(); },
+    draw: draw
   };
 })();
 </script>
