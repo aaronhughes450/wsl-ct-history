@@ -1738,7 +1738,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261130091445"></script>
+<script src="data.js?v=20261130154013"></script>
 <script src="qspj.js?v=20261129070148" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261129074724" onerror="this.remove()"></script>
 <script src="registry.js?v=20261129074724" onerror="this.remove()"></script>
@@ -6816,6 +6816,14 @@ function isaEventsIndex(srcKey) {
       if (s.best == null || p < s.best) s.best = p;
       var r = row(n);
       r.squads[eid] = s;
+      // A result won in a squad (France A / B) also counts on that squad's own
+      // line, so the edition table can say how many surfers each squad had.
+      var sqn = a.squads && a.squads[eid];
+      if (sqn && byNation[sqn]) {
+        var ss = byNation[sqn].squads[eid] || (byNation[sqn].squads[eid] = { count: 0, best: null });
+        ss.count++;
+        if (ss.best == null || p < ss.best) ss.best = p;
+      }
     });
   });
 
@@ -9848,6 +9856,19 @@ window.Prof = (function () {
   }
   function esc(s) { return escHtml(String(s == null ? '' : s)); }
   function ord(n) { return n == null ? '—' : csOrdinal(n); }
+  // The team a result counts for: its squad where the data names one (WSG
+  // 1986-1990, France A / France B: ruling 30 Nov 2026), otherwise its nation.
+  // -> { team: that team's record or null, rk: its placing at the event, label }
+  function teamOf(D, e) {
+    var name = e.squad || e.nation;
+    var t = D && D.teams ? D.teams.find(function (x) { return x.nation === name; }) : null;
+    return { team: t || null, rk: t && t.results ? t.results[e.eid] : null, label: name, squad: !!e.squad };
+  }
+  // A placing as the Team column shows it; a squad's says whose it is.
+  function teamRk(tm) {
+    if (!tm.rk) return '\u2014';
+    return tm.squad ? '<span style="white-space:nowrap">' + esc(tm.label) + '</span> <span style="white-space:nowrap">\u2014 ' + ord(tm.rk) + '</span>' : ord(tm.rk);
+  }
   function f2(n) { return n == null || isNaN(n) ? '—' : Number(n).toFixed(2); }
   // heats whose totals can be averaged: not the pre-2008 results-PDF heats
   function scoredH(L) { return L.filter(function (h) { return !h.pdf && h.my != null; }); }
@@ -9971,6 +9992,7 @@ window.Prof = (function () {
                            venue: first(where) || 'Venue not recorded', loc: where,
                            event: GAMES[src] ? (ev.fullName || ev.name) : ev.year + ' ' + (ev.name || LONG[src]),
                            url: ev.resultUrl || '', tier: src, div: row.div_label || row.disc_label || '', nation: row.country || '', row: row,
+                           squad: (row.squads && row.squads[eid]) || '',   // the squad the result was won in (France A / B)
                            wsg: !!ev.wsgDivision });   // WSG-era junior result (before 2003)
               });
             });
@@ -10342,8 +10364,8 @@ window.Prof = (function () {
       else if (st.events >= 3) add(40, st.events, st.events + ' ' + LONG[s] + ' appearances.', 'Best finish ' + ord(st.best) + ' (' + bestE.map(function (e) { return e.year; }).join(', ') + ').', LONG[s]);
       var D = ds(s);
       if (D && D.teams) {
-        var titles = E.filter(function (e) { var t = D.teams.find(function (x) { return x.nation === e.nation; }); return t && t.results && t.results[e.eid] === 1; });
-        if (titles.length) add(62, 'Team', 'Part of ' + titles[0].nation + "'s team title at the " + LONG[s] + '.', uniq(titles.map(function (e) { return e.year; })).join(', ') + '.', LONG[s]);
+        var titles = E.filter(function (e) { return teamOf(D, e).rk === 1; });
+        if (titles.length) add(62, 'Team', 'Part of ' + teamOf(D, titles[0]).label + "'s team title at the " + LONG[s] + '.', uniq(titles.map(function (e) { return e.year; })).join(', ') + '.', LONG[s]);
       }
     });
     var they = ctx.reg.gender === 'w' ? 'she' : 'he';
@@ -10440,8 +10462,13 @@ window.Prof = (function () {
       if (divs.length) bl.push({ l: divs.length > 1 ? 'Divisions' : 'Division', v: divs.length > 1 ? divs.length : divs[0], s: divs.length > 1 ? divs.join(', ') : '' });
       var D = ds(sc);
       if (D && D.teams) {
-        var tr = E.map(function (e) { var t = D.teams.find(function (x) { return x.nation === e.nation; }); return t && t.results ? t.results[e.eid] : null; }).filter(Boolean);
-        if (tr.length) bl.push({ l: 'Team best', v: ord(Math.min.apply(null, tr)), s: 'nation ranking', c: Math.min.apply(null, tr) === 1 ? 'gold' : '' });
+        var tms = E.map(function (e) { return teamOf(D, e); }).filter(function (tm) { return tm.rk; });
+        var tr = tms.map(function (tm) { return tm.rk; });
+        if (tr.length) {
+          var tb = Math.min.apply(null, tr), tbs = tms.filter(function (tm) { return tm.rk === tb; });
+          // where the best placing is only a squad's, say so
+          bl.push({ l: 'Team best', v: ord(tb), s: tbs.every(function (tm) { return tm.squad; }) ? tbs[0].label + ' ranking' : 'nation ranking', c: tb === 1 ? 'gold' : '' });
+        }
       }
       if (bl.length < 6) bl.push({ l: 'Years', v: span(st.years), s: st.years.length + ' season' + (st.years.length !== 1 ? 's' : '') });
     }
@@ -10499,12 +10526,12 @@ window.Prof = (function () {
   function eventsPane(ctx, sc) {
     var reg = ctx.reg, E = entries(reg, sc), D = ds(sc), team = D && D.teams;
     var rows = E.map(function (e) {
-      var m = medal(sc, e.place), t = team ? (team.find(function (x) { return x.nation === e.nation; }) || {}).results : null;
+      var m = medal(sc, e.place), tm = team ? teamOf(D, e) : null;
       return '<tr><td class="b">' + e.year + (e.wsg ? isaWsgEraTag({ wsgDivision: true }) : '') + '</td><td>' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(e.event) + '</a>' : esc(e.event))
         + (QPT[sc] ? '<div class="pf-sm">' + esc(e.tier) + '</div>' : '') + '</td><td>' + (e.vkey ? vbtn(ctx.uid, sc, e) : esc(e.venue)) + '</td>'
         + (QPT[sc] ? '' : '<td>' + esc(e.div || '') + '</td>')
         + '<td><span class="pf-cell ' + pcls(e.place) + '">' + e.place + '</span>' + (m ? ' <span class="pf-medal ' + m.toLowerCase() + '">' + m + '</span>' : '') + '</td>'
-        + (team ? '<td class="c">' + (t && t[e.eid] ? ord(t[e.eid]) : '—') + '</td>' : '') + '</tr>';
+        + (team ? '<td class="c">' + teamRk(tm) + '</td>' : '') + '</tr>';
     }).join('');
     var old = '';
     try {
@@ -10520,19 +10547,22 @@ window.Prof = (function () {
     } catch (e) { console.warn('[profile] full record', sc, e); }
     return card('Every event', '<div class="pf-scroll"><table class="pf-table"><thead><tr><th>Year</th><th>Event</th><th>Venue</th>' + (QPT[sc] ? '' : '<th>Division</th>')
       + '<th>Finish</th>' + (team ? '<th class="c">Team</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
-      + (team ? '<div class="pf-note">Team = the nation\'s overall ranking at that event.</div>' : ''))
+      + (team ? '<div class="pf-note">Team = the nation\'s overall ranking at that event.'
+        + (E.some(function (e) { return e.squad; }) ? ' Where a squad is named, it is that squad\'s ranking (the nation entered two).' : '') + '</div>' : ''))
       + (old ? '<details class="pf-more"><summary>Full record (previous layout)</summary>' + legacy(old) + '</details>' : '');
   }
   function teamPane(ctx, sc) {
     var D = ds(sc), E = entries(ctx.reg, sc);
     if (!D || !D.teams) return '<div class="pf-empty">No team results.</div>';
     var seen = {};
-    return E.filter(function (e) { var k = e.eid + e.nation; return seen[k] ? false : (seen[k] = 1); }).map(function (e) {
-      var t = D.teams.find(function (x) { return x.nation === e.nation; }), rk = t && t.results ? t.results[e.eid] : null;
-      var mates = D.athletes.filter(function (a) { return a.country === e.nation && a.results && a.results[e.eid] != null; })
+    return E.filter(function (e) { var k = e.eid + e.nation + '|' + e.squad; return seen[k] ? false : (seen[k] = 1); }).map(function (e) {
+      var tm = teamOf(D, e), rk = tm.rk;
+      // a squad's card lists that squad's surfers only
+      var mates = D.athletes.filter(function (a) { return a.country === e.nation && a.results && a.results[e.eid] != null
+          && (!e.squad || (a.squads && a.squads[e.eid]) === e.squad); })
         .map(function (a) { return [a.name, Number(a.results[e.eid]), a.div_label || (a.gender === 'women' ? 'Women' : a.gender === 'men' ? 'Men' : '')]; })
         .sort(function (a, b) { return a[1] - b[1]; });
-      return card(esc(e.year + ' · ' + e.venue + ' · ' + e.nation) + (rk ? ' <span class="pf-medal ' + (medal(sc, rk) || 'none').toLowerCase() + '">Team ' + ord(rk) + '</span>' : ''),
+      return card(esc(e.year + ' · ' + e.venue + ' · ' + (e.squad || e.nation)) + (rk ? ' <span class="pf-medal ' + (medal(sc, rk) || 'none').toLowerCase() + '">Team ' + ord(rk) + '</span>' : ''),
         '<table class="pf-table"><tbody>' + mates.map(function (m) {
           var me = ((ctx.reg.sources || {})[sc] || []).indexOf(m[0]) >= 0;
           return '<tr' + (me ? ' class="me"' : '') + '><td class="b">' + esc(m[0]) + '</td><td>' + esc(m[2]) + '</td><td class="c"><span class="pf-cell ' + pcls(m[1]) + '">' + m[1] + '</span></td></tr>';
