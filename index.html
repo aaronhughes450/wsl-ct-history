@@ -1354,6 +1354,11 @@
 <option value="Pennsylvania">Pennsylvania</option>
 <option value="Glodina">Glodina</option>
 <option value="Turtle Bay">Turtle Bay</option>
+<option value="Smirnoff">Smirnoff</option>
+<option value="Duke">Duke</option>
+<option value="Jose Cuervo">Jose Cuervo</option>
+<option value="Lightning Bolt">Lightning Bolt</option>
+<option value="Pro Class Trials">Pro Class Trials</option>
     </select>
     <div class="gender-tabs">
       <button class="gender-tab active" id="eg-women" onclick="setEventGender('women')">Women</button>
@@ -1738,7 +1743,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261130154013"></script>
+<script src="data.js?v=20261130182829"></script>
 <script src="qspj.js?v=20261129070148" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261129074724" onerror="this.remove()"></script>
 <script src="registry.js?v=20261129074724" onerror="this.remove()"></script>
@@ -9261,6 +9266,7 @@ if ('serviceWorker' in navigator) {
   .ht-sc { font-variant-numeric: tabular-nums; flex-shrink: 0; }
   .ht-lone { font-size: 0.6rem; color: #94a3b8; font-style: italic; line-height: 1.4; }
   .ht-int { color: #b91c1c; font-size: 0.56rem; font-weight: 800; margin-left: 4px; }
+  .ht-dns { color: #94a3b8; font-size: 0.56rem; font-weight: 700; font-style: italic; letter-spacing: 0.02em; white-space: nowrap; }
   .ht-waves { display: none; margin: 2px 0 4px; flex-wrap: wrap; gap: 3px; }
   .ht-heat.open .ht-waves { display: flex; }
   .ht-wave { font-size: 0.62rem; font-variant-numeric: tabular-nums; padding: 0 4px; border-radius: 2px; background: var(--surface2); color: var(--text-dim); }
@@ -9383,6 +9389,10 @@ window.Heats = (function () {
   // the Final rounds panel does; a judges' votes heat keeps its "–"), a heat
   // shown with one surfer says so, and the note names the source. A WSL event
   // (2008 on) is drawn as before, but for that one-surfer line.
+  // a lane printed as not surfed (heats_build's sixth lane field), in the place of its total
+  var DNS = '<span class="ht-dns" title="Printed in the results as not surfing (n/s, injured)">Did not surf</span>';
+  var DNS_LC = '<span class="ht-dns" title="Printed in the results as not surfing (n/s, injured)">did not surf</span>';
+  var DNS_OPP = '<span class="ht-dns" title="The opponent is printed in the results as not surfing (n/s, injured)">Opponent did not surf</span>';
   var SRC_NAME = { pdf: 'the results PDF', 'wsl-old': 'the WSL\'s archive page', merged: 'the WSL\'s archive page and the results PDF' };
   function drawHtml(ev) {
     if (ev.lb) return boardHtml(ev);
@@ -9400,13 +9410,14 @@ window.Heats = (function () {
           + (r[1].length > 1 ? '<div class="ht-heat-no">Heat ' + h[0] + '</div>' : '')
           + lanes.map(function (l) {
               var waves = (l[3] || []).map(function (w) { return '<span class="ht-wave' + (w[1] ? ' cnt' : '') + '">' + fmt(w[0]) + '</span>'; }).join('');
-              var sc = l[2] != null ? (votes ? String(l[2]) : fmt(l[2])) : votes ? '–' : arch ? (l[1] === 1 ? 'Won' : '') : fmt(l[2]);
-              return '<div class="ht-lane' + (l[1] === 1 && (l[2] != null || arch) ? ' won' : '') + '"><span class="ht-nm">' + who(l[0])
+              var dns = !!l[5] && l[2] == null;       // printed as not surfed (n/s, injured): no total, no win
+              var sc = dns ? DNS : l[2] != null ? (votes ? String(l[2]) : fmt(l[2])) : votes ? '–' : arch ? (l[1] === 1 ? 'Won' : '') : fmt(l[2]);
+              return '<div class="ht-lane' + (!dns && l[1] === 1 && (l[2] != null || arch) ? ' won' : '') + '"><span class="ht-nm">' + who(l[0])
                 + (l[4] ? '<span class="ht-int" title="Interference">INT</span>' : '') + '</span>'
-                + (votes ? '<span class="ht-sc ht-votes" title="Judges\' votes">' : '<span class="ht-sc">') + sc + '</span></div>'
+                + (votes && !dns ? '<span class="ht-sc ht-votes" title="Judges\' votes">' : '<span class="ht-sc">') + sc + '</span></div>'
                 + (waves ? '<div class="ht-waves">' + waves + '</div>' : '');
             }).join('')
-          + (lanes.length === 1 ? '<div class="ht-lone">Opponent not shown</div>' : '')
+          + (lanes.length === 1 ? '<div class="ht-lone">' + (lanes[0][5] ? 'Opponent not shown · walkover' : 'Opponent not shown') + '</div>' : '')
           + '</div>';
       }).join('') + '</div>';
     }).join('');
@@ -9485,10 +9496,12 @@ window.Heats = (function () {
     if (me < 0) return by;
     A().meetings.forEach(function (m) {
       var mine, theirs, other;
-      if (m[2] === me) { other = m[3]; mine = [m[4], m[6]]; theirs = [m[5], m[7]]; }
-      else if (m[3] === me) { other = m[2]; mine = [m[5], m[7]]; theirs = [m[4], m[6]]; }
+      // m[9] (heats_build): a lane printed as not surfed, 1 the first surfer, 2 the second
+      if (m[2] === me) { other = m[3]; mine = [m[4], m[6], m[9] & 1]; theirs = [m[5], m[7], m[9] & 2]; }
+      else if (m[3] === me) { other = m[2]; mine = [m[5], m[7], m[9] & 2]; theirs = [m[4], m[6], m[9] & 1]; }
       else return;
-      (by[other] = by[other] || []).push({ ev: m[0], round: m[1], my: mine[0], their: theirs[0], won: mine[1] < theirs[1], lanes: m[8], pdf: isPdf(m[0]) });
+      (by[other] = by[other] || []).push({ ev: m[0], round: m[1], my: mine[0], their: theirs[0], won: mine[1] < theirs[1], lanes: m[8], pdf: isPdf(m[0]),
+                                          myDns: !!mine[2], theirDns: !!theirs[2] });
     });
     return by;
   }
@@ -9513,7 +9526,7 @@ window.Heats = (function () {
     var rows = list.slice().sort(function (a, b) { return b.ev - a.ev; }).map(function (x) {
       return '<div class="ht-meet"><span class="ht-meet-res ' + (x.won ? 'w' : 'l') + '">' + (x.won ? 'W' : 'L') + '</span>'
         + '<span class="ht-meet-ev">' + wslRound(x.ev, x.round, esc(evLabel(x.ev)) + ' · ' + esc(x.round)) + '</span>'
-        + '<span class="ht-sc">' + (x.my == null && x.their == null ? '' : fmt(x.my) + ' – ' + fmt(x.their)) + '</span></div>';
+        + '<span class="ht-sc">' + (x.myDns ? DNS : x.theirDns ? DNS_OPP : x.my == null && x.their == null ? '' : fmt(x.my) + ' – ' + fmt(x.their)) + '</span></div>';
     }).join('');
     return '<div class="ht-opp" data-name="' + esc(name.toLowerCase()) + '">'
       + '<div class="ht-opp-head" onclick="this.parentNode.classList.toggle(\'open\')">'
@@ -9608,11 +9621,12 @@ window.Heats = (function () {
     if (me < 0) return out;
     A().meetings.forEach(function (m) {
       var mine, other;
-      if (m[2] === me) { mine = [m[4], m[6]]; other = [A().names[m[3]], m[5], m[7]]; }
-      else if (m[3] === me) { mine = [m[5], m[7]]; other = [A().names[m[2]], m[4], m[6]]; }
+      // m[9]: a lane printed as not surfed (1 the first surfer, 2 the second); other[3] marks the opponent's
+      if (m[2] === me) { mine = [m[4], m[6], m[9] & 1]; other = [A().names[m[3]], m[5], m[7], m[9] & 2 ? 1 : 0]; }
+      else if (m[3] === me) { mine = [m[5], m[7], m[9] & 2]; other = [A().names[m[2]], m[4], m[6], m[9] & 1 ? 1 : 0]; }
       else return;
       var k = m[0] + '|' + m[1] + '|' + mine[0];
-      if (!by[k]) { by[k] = { ev: m[0], round: m[1], my: mine[0], place: mine[1], others: [], pdf: isPdf(m[0]) }; out.push(by[k]); }
+      if (!by[k]) { by[k] = { ev: m[0], round: m[1], my: mine[0], place: mine[1], others: [], pdf: isPdf(m[0]), dns: !!mine[2] }; out.push(by[k]); }
       by[k].others.push(other);
     });
     return out;
@@ -9639,8 +9653,8 @@ window.Heats = (function () {
             return '<div class="ht-evh-year">' + esc(HEATS_ATH.events[ev][1]) + '</div>' + byEv[ev].slice().reverse().map(function (h) {
               var won = h.place === 1;
               return '<div class="ht-meet"><span class="ht-meet-res ' + (won ? 'w' : 'l') + '">' + (won ? 'W' : h.place) + '</span>'
-                + '<span class="ht-meet-ev">' + wslRound(h.ev, h.round, esc(h.round)) + ' · ' + h.others.map(function (o) { return esc(o[0]) + ' ' + fmt(o[1]); }).join(', ') + '</span>'
-                + '<span class="ht-sc">' + fmt(h.my) + '</span></div>';
+                + '<span class="ht-meet-ev">' + wslRound(h.ev, h.round, esc(h.round)) + ' · ' + h.others.map(function (o) { return esc(o[0]) + ' ' + (o[3] ? DNS_LC : fmt(o[1])); }).join(', ') + '</span>'
+                + '<span class="ht-sc">' + (h.dns ? DNS : fmt(h.my)) + '</span></div>';
             }).join('');
           }).join('')
         : '<div class="ht-note">No WSL heat data for this surfer at this event (' + span() + ').</div>';
@@ -9809,7 +9823,7 @@ window.Heats = (function () {
   return { results: results, profile: profile, toggleHeat: toggleHeat, openCard: openCard, filterH2H: filterH2H,
            records: records, setRecord: setRecord, venueHeats: venueHeats, h2h: h2h, season: season, sortSeason: sortSeason,
            load: load, db: db, loadFor: loadFor, cardFor: cardFor, forTour: forTour, heatsOf: heatsOf, duelsOf: duelsOf, cardHtml: cardHtml,
-           drawHtml: drawHtml, voteHeat: voteHeat };
+           drawHtml: drawHtml, voteHeat: voteHeat, DNS: DNS, DNS_LC: DNS_LC };
 })();
 </script>
 <script>
@@ -10771,7 +10785,7 @@ window.Prof = (function () {
       setBox(el, 'va', L.length ? f2(avgH(L)) : '—', best ? 'best ' + f2(best.my) + ', ' + best.year + ' ' + best.round : '');
       vh.innerHTML = L.length ? '<div class="pf-scroll"><table class="pf-table"><tbody>' + L.map(function (h) {
         return '<tr><td class="b d">' + h.year + '</td><td>' + esc(h.round) + '</td><td><span class="pf-res ' + (h.place === 1 ? 'w' : '') + '">' + (h.place === 1 ? 'W' : h.place) + '</span></td>'
-          + '<td class="b">' + f2(h.my) + '</td><td class="pf-sm">' + h.others.map(function (o) { return esc(o[0]) + ' ' + f2(o[1]); }).join(' · ') + '</td></tr>';
+          + '<td class="b">' + (h.dns ? Heats.DNS : f2(h.my)) + '</td><td class="pf-sm">' + h.others.map(function (o) { return esc(o[0]) + ' ' + (o[3] ? Heats.DNS_LC : f2(o[1])); }).join(' · ') + '</td></tr>';
       }).join('') + '</tbody></table></div><div class="pf-note">From WSL heat data' + (L.some(function (h) { return h.pdf; }) ? ' and, before 2008, the WSL\'s archive pages and the results PDFs, whose totals are on the scale of their day' : '') + '. A heat with no scoring opponent is not listed.</div>'
         : '<div class="pf-empty">No WSL heat data at this venue.</div>';
     }
@@ -11255,8 +11269,10 @@ window.Ex = (function () {
         return '<div><div class="ex-bl" style="margin-bottom:6px">' + esc(rd[0]) + '</div>' + rd[1].map(function (h) {
           return '<div class="ex-heat">' + h[2].slice().sort(function (a, b) { return (a[1] || 9) - (b[1] || 9); }).map(function (l) {
             var cw = (l[3] || []).filter(function (w) { return w[1]; }).map(function (w) { return w[0].toFixed(2); }).join(' + ');
-            return '<div class="ex-heat-row' + (l[1] === 1 ? ' win' : '') + '"><span>' + who(l[0]) + '</span><span><span class="ex-waves">' + cw + '</span> <b>' + (l[2] == null ? (ev.src ? (l[1] === 1 && !ev.vote ? 'Won' : '') : '–') : Heats.voteHeat(ev, h) ? String(l[2]) : l[2].toFixed(2)) + '</b></span></div>';
-          }).join('') + '</div>';
+            var dns = !!l[5] && l[2] == null;   // printed as not surfed: said so, no win
+            return '<div class="ex-heat-row' + (l[1] === 1 && !dns ? ' win' : '') + '"><span>' + who(l[0]) + '</span><span><span class="ex-waves">' + cw + '</span> '
+              + (dns ? Heats.DNS : '<b>' + (l[2] == null ? (ev.src ? (l[1] === 1 && !ev.vote ? 'Won' : '') : '–') : Heats.voteHeat(ev, h) ? String(l[2]) : l[2].toFixed(2)) + '</b>') + '</span></div>';
+          }).join('') + (h[2].length === 1 && h[2][0][5] ? '<div class="ht-lone">Opponent not shown · walkover</div>' : '') + '</div>';
         }).join('') + '</div>';
       }).join('') + '</div>' + (ev.abs && ev.abs.length ? '<div class="ex-dim" style="font-size:0.75rem;margin-top:10px">The WSL\'s page for this event leaves out ' + ev.abs.map(esc).join(', ') + ', and no results PDF fills the gap: their heats are not shown.</div>' : '') + full + '</div>';
     }).catch(function () { var b = document.getElementById('ex-bracket'); if (b) b.innerHTML = '<div class="ex-note">The heats could not be loaded.</div>'; });
@@ -11500,7 +11516,11 @@ window.Sx = (function () {
         rd[1].forEach(function (h) {
           h[2].forEach(function (l) {
             if (ev.src) {                        // a pre-2008 archive heat: counted, its total kept out
-              if (!l[1] || (h[2].length < 2 && rd[0] !== 'Final')) return;   // shown alone before the final (opponent's lane gone): not a heat in the stats; a lone final still counts
+              // as heats_build counts it: not a heat shown alone before the final (opponent's lane
+              // gone; a lone final still counts) or a walkover the WSL's page does not show as a
+              // heat (h[3]); not a lane printed as not surfed (l[5] 1), except in a heat of three
+              // or more the WSL's page shows (l[5] 2)
+              if (h[3] || (h[2].length < 2 && rd[0] !== 'Final') || l[5] === 1) return;
               var sp = by[l[0]] || (by[l[0]] = { n: l[0], h: 0, w: 0, sum: 0, x8: 0, rid: 0, ph: 0 });
               sp.h++; sp.ph = (sp.ph || 0) + 1; if (l[1] === 1) sp.w++;
               return;
@@ -11758,7 +11778,8 @@ window.Sx = (function () {
     sort: function (k) { if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = k === 'champ' ? 1 : -1; } show(); },
     sub: function (s) { st.sub = s; show(); },
     hl: function (n) { st.hl = n; show(); },
-    go: function (y) { location.hash = href(y, SecF.one()); }
+    go: function (y) { location.hash = href(y, SecF.one()); },
+    _heatStats: heatStats                // (the browser check compares it with heats_build's season rows)
   };
 })();
 </script>
