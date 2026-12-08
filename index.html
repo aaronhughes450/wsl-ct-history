@@ -1743,7 +1743,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261208080233"></script>
+<script src="data.js?v=20261207222646"></script>
 <script src="qspj.js?v=20261129070148" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261208075546" onerror="this.remove()"></script>
 <script src="registry.js?v=20261208075546" onerror="this.remove()"></script>
@@ -2773,9 +2773,28 @@ function profileAge(dobVal, name) {
   return (typeof v === 'number') ? v : null;
 }
 
-// Finish date of one event-year, from event-dates.json via generate.py.
+// The event-dates map of the tour on show: each tour's own Events index
+// (generate.py: EVENT_DATES is the CT's, CS_EVENT_DATES / LT_EVENT_DATES the
+// other tours'), so a Longboard event at "Bells" never takes the CT Bells dates.
+function tourEventDates() {
+  if (typeof LT_DATA !== 'undefined' && DATA === LT_DATA) return (typeof LT_EVENT_DATES !== 'undefined' && LT_EVENT_DATES) || null;
+  if (typeof CS_DATA !== 'undefined' && DATA === CS_DATA) return (typeof CS_EVENT_DATES !== 'undefined' && CS_EVENT_DATES) || null;
+  return (typeof EVENT_DATES !== 'undefined' && EVENT_DATES) || null;
+}
+
+// The year a date is filed under in that map: the CT's season (its tabs' year
+// columns), but on the other tours the year the event's name starts with, as
+// generate.py files it ("2027 Bioglan Newcastle SURFEST" sits in the CS 2026
+// season and is dated under 2027).
+function eventDateYear(name, year) {
+  const other = (typeof LT_DATA !== 'undefined' && DATA === LT_DATA) || (typeof CS_DATA !== 'undefined' && DATA === CS_DATA);
+  const m = other ? /^\s*((?:19|20)\d\d)\b/.exec(name || '') : null;
+  return m ? m[1] : String(year);
+}
+
+// Finish date of one event-year of the tour on show, from its Events index.
 function getEventDate(venue, gender, year) {
-  const src = (typeof EVENT_DATES !== 'undefined' && EVENT_DATES) ? EVENT_DATES : null;
+  const src = tourEventDates();
   const rec = src && src[venue] && src[venue][gender] && src[venue][gender][String(year)];
   return (rec && rec.end) || null;
 }
@@ -11691,10 +11710,12 @@ window.Sx = (function () {
   }
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function dates(r, g, y) {
-    var rec = (typeof EVENT_DATES !== 'undefined' && EVENT_DATES && r.tab && EVENT_DATES[r.tab] && EVENT_DATES[r.tab][g] && EVENT_DATES[r.tab][g][String(y)]) || {};
+    var ED = typeof tourEventDates === 'function' ? tourEventDates() : null;
+    var ky = typeof eventDateYear === 'function' ? eventDateYear(r.name, y) : String(y);
+    var rec = (ED && r.tab && ED[r.tab] && ED[r.tab][g] && ED[r.tab][g][ky]) || {};
     var s = rec.start || r.start || null, e = rec.end || r.end || null;
     function f(d, mon) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d); return m ? +m[3] + (mon ? ' ' + MON[+m[2] - 1] : '') : ''; }
-    if (s && e) return s.slice(0, 7) === e.slice(0, 7) ? f(s) + '–' + f(e, 1) : f(s, 1) + ' – ' + f(e, 1);
+    if (s && e && s !== e) return s.slice(0, 7) === e.slice(0, 7) ? f(s) + '–' + f(e, 1) : f(s, 1) + ' – ' + f(e, 1);
     return e ? 'Ended ' + f(e, 1) : s ? 'Started ' + f(s, 1) : 'Dates not held';
   }
   function eventsHtml(y, g, I) {
@@ -11870,7 +11891,7 @@ window.Wx = (function () {
     return { d: d, g: g, from: from, maxY: maxY, evs: evs, S: S, list: list, years: Object.keys(years).map(Number).sort(function (a, b) { return a - b; }) };
   }
   function ageAt(e, g) {
-    var b = dob(e.w), on = (e.tab && typeof getEventDate === 'function' && getEventDate(e.tab, g, e.year)) || e.end;
+    var b = dob(e.w), on = (e.tab && typeof getEventDate === 'function' && getEventDate(e.tab, g, typeof eventDateYear === 'function' ? eventDateYear(e.name, e.year) : e.year)) || e.end;
     if (!b || !on || typeof ageOn !== 'function') return null;
     var a = ageOn(b, on); return a && a.years >= 14 && a.years <= 60 ? a : null;
   }
