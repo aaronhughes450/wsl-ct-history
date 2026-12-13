@@ -785,6 +785,8 @@
   .pf-rank { display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 10px; border: 1px solid rgba(255,255,255,0.22); border-radius: 999px; background: rgba(255,255,255,0.06); white-space: nowrap; }
   .pf-rank-t { font-size: 0.72rem; color: #cbd5e1; }
   .pf-rank-n { font-size: 0.92rem; font-weight: 800; color: #fff; }
+  .pf-rank-a { font-size: 0.64rem; color: #94a3b8; }
+  @media (max-width: 600px) { .pf-rank { white-space: normal; flex-wrap: wrap; } }
   .pf-scopes { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; padding: 12px 16px; background: #fff; border: 1px solid #e2e8f0; border-top: none; }
   .pf-group-l { font-size: 0.6rem; font-weight: 800; letter-spacing: 0.16em; text-transform: uppercase; color: var(--pf-dim); margin-bottom: 5px; }
   .pf-group-b { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -856,6 +858,28 @@
   .pf-tile-t { letter-spacing: 0.04em; text-transform: uppercase; }
   .pf-tile-s { opacity: 0.85; font-weight: 600; }
   .pf-tile-p { font-size: 1.4rem; font-weight: 900; font-style: italic; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pf-tiles.tall { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); grid-auto-rows: 98px; }
+  @media (max-width: 600px) { .pf-tiles.tall { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); } }
+  .pf-tile-v { font-size: 0.6rem; font-weight: 600; opacity: 0.72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+  .pf-season + .pf-season { margin-top: 16px; }
+  .pf-season-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; margin: 0 0 8px; font-size: 0.8rem; color: #001834; }
+  .pf-season-h span { font-size: 0.72rem; color: var(--pf-dim); }
+  .pf-table tr.pf-grp td { background: #f8fafc; padding: 10px 6px 6px; }
+  .pf-table tr.pf-grp .pf-season-h { margin: 0; }
+  /* QS / PJ / LQS Events table: on a phone the venue moves under the event name */
+  .pf-qpev td.nw { white-space: nowrap; }
+  .pf-qpev .pf-qpv { display: none; }
+  @media (max-width: 600px) {
+    .pf-qpev td.nw { white-space: normal; min-width: 52px; }
+    .pf-qpev th:nth-child(3), .pf-qpev td.v { display: none; }
+    .pf-qpev .pf-qpv { display: block; margin-top: 2px; }
+    .pf-qpev td, .pf-qpev th { padding-left: 4px; padding-right: 4px; }
+  }
+  .pf-tag { display: inline-block; font-size: 0.58rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 2px 6px; border-radius: 4px; background: #001834; color: #fff; }
+  .pf-tag.cs { background: #e8eef7; color: #001834; }
+  .ex-qsonly { display: inline-block; font-size: 0.56rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; padding: 1px 5px; border-radius: 4px; background: #eef1f4; color: #64748b; border: 1px solid #cbd5e1; vertical-align: 1px; white-space: nowrap; }
+  .ex-qsonly.unk { background: #fff7e6; color: #8a5a00; border-color: #f1d9a6; }
+  .pf-linkbtn { font: inherit; font-weight: 700; color: #001834; background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline; }
   .pf-chart { display: flex; align-items: flex-end; gap: 6px; height: 184px; overflow-x: auto; }
   .pf-bar { flex: 1 0 34px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
   .pf-bar-v { font-size: 0.75rem; font-weight: 800; color: #001834; }
@@ -1743,7 +1767,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261212091721"></script>
+<script src="data.js?v=20261212180844"></script>
 <script src="qspj.js?v=20261212084633" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261212090414" onerror="this.remove()"></script>
 <script src="registry.js?v=20261212090414" onerror="this.remove()"></script>
@@ -4688,7 +4712,10 @@ function renderSeasonTour() {
     return;
   }
 
-  const { events, prog_keys, athletes } = season;
+  const { events, prog_keys } = season;
+  // Challenger Series: leave out rows with only QS 6000 INTL placings and no ranking (see Sx)
+  const athletes = (typeof CS_DATA !== 'undefined' && DATA === CS_DATA)
+    ? season.athletes.filter(a => !LowerTour.intlOnlyRow(season, a)) : season.athletes;
 
   // Sort athletes
   const sorted = athletes.slice().sort((a, b) => {
@@ -4767,6 +4794,9 @@ function buildSeasonProgression(name, gender) {
     if (!season) continue;
     const a = season.athletes.find(a => a.name === name);
     if (!a) continue;
+    // Challenger Series: a row with only QS 6000 INTL placings and no ranking is
+    // not a Challenger season (the tab lists every past CS surfer: cs_qs.py)
+    if (typeof CS_DATA !== 'undefined' && DATA === CS_DATA && !LowerTour.csQualifiedRow(season, a)) continue;
     // Skip if athlete has no data at all for this season
     const hasAnyProg = season.prog_keys.some(k => a.progression?.[k] != null);
     const hasAnyPlacing = season.events.some(ev => a.placings?.[ev] != null);
@@ -4960,23 +4990,26 @@ function buildQPCard(name, tour, keepOpen) {
         }).join('') + '</ul></div>'
     : '';
 
-  var body = '', lastY = null;
-  rows.forEach(function (r) {
-    var e = E[r[0]], p = r[1];
-    if (e[1] !== lastY) {
-      lastY = e[1];
-      var yr = rows.filter(function (x) { return E[x[0]][1] === lastY; });
-      var yb = Math.min.apply(null, yr.map(function (x) { return x[1]; }));
-      body += '<tr><td colspan="5" style="padding:10px 12px 6px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:0.7rem;font-weight:800;letter-spacing:0.12em;color:#001834">'
-        + lastY + '<span style="font-weight:600;color:#94a3b8;letter-spacing:0.04em;margin-left:10px">' + yr.length + ' event' + (yr.length !== 1 ? 's' : '') + ' · best ' + csOrdinal(yb) + '</span></td></tr>';
-    }
+  // grouped by the WSL season (QSPJ_DATA.seasons; the calendar year where the
+  // WSL rankings do not place the event), newest event first
+  var SM = QSPJ_DATA.seasons || null, IX = (typeof CS_DATA !== 'undefined') ? LowerTour.intlIndex(CS_DATA) : {};
+  // every QS / PJ / LQS event: a missing location may come from another tour's copy
+  var body = '', ALLQ = [].concat(qpEvents('qs'), qpEvents('pj'), qpEvents('lqs'));
+  LowerTour.bySeason(rows.map(function (r) { var e = E[r[0]]; return { r: r, sd: e[2], season: LowerTour.seasonOf(e, SM) }; })).forEach(function (S) {
+    var yb = Math.min.apply(null, S.items.map(function (x) { return x.r[1]; }));
+    body += '<tr><td colspan="5" style="padding:10px 12px 6px;background:#f8fafc;border-bottom:1px solid #e2e8f0;font-size:0.7rem;font-weight:800;letter-spacing:0.12em;color:#001834">'
+      + escHtml(LowerTour.groupTitle(S)) + '<span style="font-weight:600;color:#94a3b8;letter-spacing:0.04em;margin-left:10px">' + S.items.length + ' event' + (S.items.length !== 1 ? 's' : '') + ' · best ' + csOrdinal(yb)
+      + (S.wsl ? '' : ' · the WSL rankings do not place these events in a season') + '</span></td></tr>';
+    S.items.forEach(function (x) {
+    var r = x.r, e = E[r[0]], p = r[1];
     body += '<tr style="background:' + qpRowBg(p) + '">'
       + '<td style="' + QP_TD + ';color:#5a7090;white-space:nowrap;font-size:0.72rem">' + escHtml((e[7] || '').replace(/,?\s*20\d\d/g, '')) + '</td>'
-      + '<td style="' + QP_TD + '">' + qpEvLink(e) + '<div style="font-size:0.7rem;color:#5a7090;margin-top:2px">' + escHtml(e[6]) + '</div></td>'
-      + '<td class="er-loc-col" style="' + QP_TD + ';color:#5a7090;font-size:0.72rem;white-space:nowrap">' + escHtml(e[5]) + '</td>'
+      + '<td style="' + QP_TD + '">' + qpEvLink(e) + '<div style="font-size:0.7rem;color:#5a7090;margin-top:2px">' + escHtml(e[6] || LowerTour.sameEventLocation(e, ALLQ) || 'Location not given by the WSL') + '</div></td>'
+      + '<td class="er-loc-col" style="' + QP_TD + ';color:#5a7090;font-size:0.72rem;white-space:nowrap">' + escHtml(IX[e[8]] ? 'QS 6000 INTL' : e[5]) + '</td>'
       + '<td style="' + QP_TD + ';white-space:nowrap"><span class="chip ' + qpPlaceCls(p) + '">' + csOrdinal(p) + '</span></td>'
       + '<td style="' + QP_TD + ';color:#5a7090;font-size:0.72rem;text-align:right">' + (r[2] ? r[2].toLocaleString() : '—') + '</td>'
       + '</tr>';
+    });
   });
   var table = '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">'
     + '<thead><tr><th style="' + QP_TH + '">Date</th><th style="' + QP_TH + '">Event</th><th class="er-loc-col" style="' + QP_TH + '">Tier</th>'
@@ -5174,6 +5207,7 @@ function qpRenderEvents() {
   var rows = inYear.filter(function (i) { return !tSel.value || E[i][5] === tSel.value; })
     .sort(function (a, b) { return E[a][2] - E[b][2] || E[a][4].localeCompare(E[b][4]); });
 
+  var IX = (typeof CS_DATA !== 'undefined') ? LowerTour.intlIndex(CS_DATA) : {};
   var html = rows.map(function (i) {
     var e = E[i], f = e[9], w = f.length ? Q.A[f[0]] : null;
     var winner = (w && f[1] === 1)
@@ -5183,7 +5217,7 @@ function qpRenderEvents() {
     var out = '<tr style="cursor:pointer' + (open ? ';background:#f4f8fd' : '') + '" onclick="qpToggleEvent(\'' + e[0] + '\')">'
       + '<td style="white-space:nowrap;color:#5a7090;font-size:0.76rem">' + escHtml((e[7] || '').replace(/,?\s*20\d\d/g, '')) + '</td>'
       + '<td><span style="font-weight:700;color:#001834">' + escHtml(e[4]) + '</span><div style="font-size:0.72rem;color:#5a7090;margin-top:2px">' + escHtml(e[6]) + '</div></td>'
-      + '<td class="er-loc-col" style="white-space:nowrap;color:#5a7090;font-size:0.76rem">' + escHtml(e[5]) + '</td>'
+      + '<td class="er-loc-col" style="white-space:nowrap;color:#5a7090;font-size:0.76rem">' + escHtml(e[5]) + (IX[e[8]] ? '<div style="font-size:0.62rem;font-weight:800;letter-spacing:0.08em;color:#001834">INTL · ALSO IN CHALLENGER</div>' : '') + '</td>'
       + '<td>' + winner + '</td>'
       + '<td class="num">' + (f.length / 3) + '</td></tr>';
     if (open) out += '<tr><td colspan="5" style="padding:0 0 14px;background:#f4f8fd">' + qpEventDetail(e) + '</td></tr>';
@@ -5539,7 +5573,19 @@ function buildCSSection(name, innerOnly) {
   if (typeof CS_WINNERS_DATA   !== 'undefined') WINNERS_DATA   = CS_WINNERS_DATA;
   if (typeof CS_EVENTS_BY_YEAR !== 'undefined') EVENTS_BY_YEAR = CS_EVENTS_BY_YEAR;
   let eventsHtml = '', csSeasonProg = '';
-  try { eventsHtml = buildEventsAccordion(name, gender, getAthleteEvents(name, gender), 'cs_'); }
+  try {
+    // a QS 6000 INTL tab shows here only for a season this surfer is on the
+    // Challenger rankings (LowerTour.csStatus); otherwise it is under QS alone
+    const evs = getAthleteEvents(name, gender);
+    Object.keys(evs).forEach(function (tab) {
+      if (!LowerTour.isIntlTab(tab)) return;
+      const ys = evs[tab].years || {}, keep = {};
+      Object.keys(ys).forEach(function (y) { if (LowerTour.csStatus(CS_DATA, gender, name, tab, +y, ys[y]) === 'counted') keep[y] = ys[y]; });
+      if (!Object.keys(keep).length) delete evs[tab];
+      else evs[tab].years = keep;
+    });
+    eventsHtml = buildEventsAccordion(name, gender, evs, 'cs_');
+  }
   catch (e) { eventsHtml = '<div class="no-data" style="padding:16px">No event data available</div>'; }
   // Per-season ranking progression (PS/E1..En + event placings) from the CS
   // season tabs — same block the CT card shows, so the current CS season's
@@ -9864,6 +9910,191 @@ window.Heats = (function () {
 })();
 </script>
 <script>
+/*LOWER-TOUR-START*/
+// ── Lower tours on the profile: seasons, QS 6000 INTL, counting once ────────
+// Pure helpers (no page access), used by the athlete profile (Prof) and the
+// QS / Pro Junior / LQS cards; tests/test_lower_tour_display.py runs them in
+// Node. Nothing here changes data: it only decides how stored results are
+// labelled, grouped and counted.
+window.LowerTour = (function () {
+  'use strict';
+  // "2022/23" -> "2022/2023": the WSL prints both for one season
+  function seasonLabel(l) {
+    var m = /^(\d{4})\/(\d{2})$/.exec(String(l == null ? '' : l));
+    return m ? m[1] + '/' + m[1].slice(0, 2) + m[2] : String(l == null ? '' : l);
+  }
+  // The season a QS / Pro Junior / LQS event (a qspj.js event row) belongs to.
+  // map = QSPJ_DATA.seasons: the season the WSL's own rankings put the event
+  // in (build_qspj_app.event_seasons). Without one, the calendar year it is
+  // filed under, marked wsl:false so the page can say so.
+  function seasonOf(e, map) {
+    var l = map && e && map[e[0]];
+    if (l) { l = seasonLabel(l); return { key: 's:' + l, label: l, wsl: true }; }
+    return { key: 'y:' + e[1], label: String(e[1]), wsl: false };
+  }
+  // "Nov 14 - 22, 2026" -> "Nov 14 - 22"; "Dec 28, 2025 - Jan 3, 2026" -> "Dec 28 - Jan 3"
+  function dateText(d) { return String(d || '').replace(/,?\s*(19|20)\d\d/g, '').replace(/\s+/g, ' ').trim(); }
+  // items: [{season: {key,label,wsl}, sd: yyyymmdd}] -> [{key,label,wsl,items}],
+  // each season's events newest first, the seasons by their newest event
+  function bySeason(items) {
+    var g = {}, out = [];
+    items.forEach(function (x) {
+      var s = x.season;
+      if (!g[s.key]) { g[s.key] = { key: s.key, label: s.label, wsl: s.wsl, items: [] }; out.push(g[s.key]); }
+      g[s.key].items.push(x);
+    });
+    out.forEach(function (s) { s.items.sort(function (a, b) { return b.sd - a.sd; }); s.top = s.items[0].sd; });
+    return out.sort(function (a, b) { return b.top - a.top; });
+  }
+  // A group's heading. Events no WSL ranking places keep their calendar year,
+  // headed so they never read as another season (or repeat a season's label:
+  // "2023 season" and "2023 · season not established" for a Pro Junior).
+  function groupTitle(s) { return s.wsl ? s.label + ' season' : s.label + ' · season not established'; }
+  // The years a season label covers: "2023" -> [2023], "2023/2024" -> both
+  function labelYears(l) { return (String(l).match(/(19|20)\d\d/g) || []).map(Number); }
+  // How many seasons the groups make, counted once each: every WSL season,
+  // plus each calendar year of unplaced events that none of this surfer's
+  // WSL seasons covers (a stray 2023 beside "2023/2024 season" is not another)
+  // A mid-season cut on a season page: from one event on, the field is
+  // three-quarters or less of what it had been. rows: every row of the season
+  // tab; done: the events surfed, in order; skip(k): events never read (the
+  // WSL Finals, and QS 6000 INTL columns, whose fields are the QS's).
+  function midSeasonCut(rows, done, skip) {
+    var cut = [], most = 0;
+    done.forEach(function (k) {
+      if (skip && skip(k)) return;
+      var n = rows.filter(function (x) { return x.placings && x.placings[k] != null; }).length;
+      if (most && n <= 0.75 * most) cut.push(k); else { if (cut.length) cut = []; if (n > most) most = n; }
+    });
+    return cut;
+  }
+  // The header's Challenger label drops to QS (owner's ruling, 13 Dec 2026)
+  // when no Challenger season is among the last two the data holds and a QS
+  // result came in a later year than the last Challenger season.
+  function csDropsToQs(csYears, latest, qsYears) {
+    if (!csYears.length || !latest) return false;
+    var last = Math.max.apply(null, csYears);
+    if (last >= latest - 1) return false;
+    return qsYears.some(function (y) { return y > last; });
+  }
+  function seasonCount(groups) {
+    var wsl = groups.filter(function (s) { return s.wsl; }), cov = {};
+    wsl.forEach(function (s) { labelYears(s.label).forEach(function (y) { cov[y] = 1; }); });
+    var extra = groups.filter(function (s) { return !s.wsl && !cov[+s.label]; });
+    return { n: wsl.length + extra.length, wsl: wsl.length, extra: extra.length, unplaced: groups.length - wsl.length };
+  }
+  // A location for an event the WSL page gave none: the same event filed
+  // under another tour's division (identical dates, one name the start of the
+  // other: "HTA Haleʻiwa Pro Longboard" / "HTA Haleʻiwa Pro"). '' when none.
+  function norm(s) { return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  // Owner-ruled pairs (event page -> the event page whose location it takes),
+  // for events the rule above cannot match because the names differ. Each is
+  // an explicit ruling, never a wider automatic rule.
+  //   13 Dec 2026 (Aaron): Surfing For Hope Longboard Classic 2023 (LQS, no
+  //   location on its WSL page) is the same event as the SLO CAL Open at
+  //   Morro Bay 2023 (QS, same dates, Dec 4 - 10, 2023): Morro Bay.
+  var SAME_EVENT_RULED = {
+    '/events/2023/lt/208/surfing-for-hope-longboard-classic': '/events/2023/qs/191/slo-cal-open-at-morro-bay'
+  };
+  function pagePath(u) { return String(u || '').replace(/^https?:\/\/[^\/]+/i, '').replace(/\/+$/, ''); }
+  function sameEventLocation(e, all) {
+    if (!e || e[6]) return '';
+    var to = SAME_EVENT_RULED[pagePath(e[8])], ruled = '';
+    if (to) (all || []).some(function (o) { if (o !== e && o[6] && pagePath(o[8]) === to) { ruled = o[6]; return true; } return false; });
+    if (ruled || !e[7]) return ruled;
+    var n = norm(e[4]), hit = '';
+    (all || []).some(function (o) {
+      if (o === e || !o[6] || o[7] !== e[7]) return false;
+      var m = norm(o[4]);
+      if (m && n && (m === n || n.indexOf(m + ' ') === 0 || m.indexOf(n + ' ') === 0)) { hit = o[6]; return true; }
+      return false;
+    });
+    return hit;
+  }
+
+  // ── QS 6000 INTL: international QS 6,000s, kept in the Challenger Series
+  // sheet on their own " QS" tabs (cs_qs.py), and in the QS store too ───────
+  var QS_TIER = 'QS 6000';
+  function isIntlTab(tab) { return /\sQS$/.test(String(tab || '')); }
+  // {url: {tab, year, g}} for every QS 6000 INTL event in the Challenger data
+  function intlIndex(CS) {
+    var out = {};
+    ['women', 'men'].forEach(function (g) {
+      (((CS || {}).event_results || {})[g] || []).forEach(function (r) {
+        if (r && r.tier === QS_TIER && r.url) out[r.url] = { tab: r.tab, year: +r.year, g: g };
+      });
+    });
+    return out;
+  }
+  // a season tab's QS columns ("TAI QS", "PAN QS '26")
+  function isQsCol(k) { return /\sQS(\s'\d\d)?$/.test(String(k || '')); }
+  // Does this season-tab row show a Challenger Series surfer for that season?
+  // The tab lists everyone with a CS result in any year (cs_qs.py), so a row
+  // alone is not enough: it must carry a CS ranking (rank, or a ranking after
+  // some event) or a placing at a CS (non-QS) event of that season.
+  function csQualifiedRow(T, row) {
+    if (!row) return false;
+    if (row.rank != null || row.season_rank != null) return true;
+    var p = row.progression || {};
+    if (Object.keys(p).some(function (k) { return p[k] != null; })) return true;
+    var pl = row.placings || {};
+    return Object.keys(pl).some(function (k) { return pl[k] != null && !isQsCol(k); });
+  }
+  // A row the Challenger season pages leave out: placings at QS 6000 INTL
+  // events only, with no ranking. A row with no placings at all is not one
+  // (it shows as it always has).
+  function intlOnlyRow(T, row) {
+    if (!row || csQualifiedRow(T, row)) return false;
+    var pl = row.placings || {};
+    return Object.keys(pl).some(function (k) { return pl[k] != null; });
+  }
+  // A QS 6000 INTL result on the Challenger side: 'counted' when the surfer is
+  // a Challenger Series surfer that season (their row on that season's tab, as
+  // the sheet has it, says so, and shows this very placing), 'not-cs' when the
+  // tab shows they are not, 'unknown' when the data cannot tell (no season tab
+  // for the year, no single column for the event, or a different placing).
+  function csStatus(CS, g, name, tab, year, place) {
+    var T = ((CS || {}).tour_seasons || {})[year + '-' + g];
+    if (!T) return 'unknown';
+    var stem = String(tab || '').slice(0, 3).toUpperCase();
+    var cols = (T.events || []).filter(function (k) { return isQsCol(k) && String(k).slice(0, 3).toUpperCase() === stem; });
+    if (cols.length !== 1) return 'unknown';
+    var row = (T.athletes || []).filter(function (a) { return a.name === name; })[0];
+    if (!row) return 'not-cs';
+    var p = (row.placings || {})[cols[0]];
+    if (p != null && +p !== +place) return 'unknown';
+    if (!csQualifiedRow(T, row)) return 'not-cs';
+    return p != null ? 'counted' : 'unknown';
+  }
+  // results that count for one tour: the Challenger's own events only (a QS
+  // 6000 INTL is never a Challenger event or win)
+  function own(list, src) { return list.filter(function (e) { return e.src === src && !e.intl; }); }
+  // One surfer's results across tours with each event once: a QS 6000 INTL
+  // appears under both the Challenger Series and the QS, so it is kept once,
+  // as the first copy listed (pass the Challenger's before the QS's). Matched
+  // on the WSL event page; an entry with no page is always kept.
+  function once(list) {
+    var seen = {};
+    return list.filter(function (e) {
+      if (!e.url) return true;
+      var k = e.url.replace(/\/main$/, '');
+      if (seen[k]) return false;
+      seen[k] = 1;
+      return true;
+    });
+  }
+  function counts(list) {
+    var places = list.map(function (e) { return e.place; });
+    return { events: list.length, wins: places.filter(function (p) { return p === 1; }).length,
+             avg: places.length ? places.reduce(function (a, b) { return a + b; }, 0) / places.length : null };
+  }
+  return { seasonLabel: seasonLabel, seasonOf: seasonOf, dateText: dateText, bySeason: bySeason, groupTitle: groupTitle, seasonCount: seasonCount, midSeasonCut: midSeasonCut, csDropsToQs: csDropsToQs, sameEventLocation: sameEventLocation,
+           intlIndex: intlIndex, isIntlTab: isIntlTab, isQsCol: isQsCol, csQualifiedRow: csQualifiedRow, intlOnlyRow: intlOnlyRow, csStatus: csStatus,
+           own: own, once: once, counts: counts };
+})();
+/*LOWER-TOUR-END*/
+</script>
+<script>
 // ── Athlete profile (registry profiles) ──────────────────────────────────────
 // One page per athlete: a header, a competition bar (every tour and
 // organisation the athlete has results in, from the Athletes Registry), tabs
@@ -9969,10 +10200,19 @@ window.Prof = (function () {
   var GENERIC = { 'oahu': 1, 'north-shore': 1, 'hawaii': 1, 'maui': 0 };
   var QS_NAMED = [[/pipe/i, 'pipeline', 'Pipeline'], [/sunset|world cup/i, 'sunset-beach', 'Sunset Beach'], [/haleiwa|hawaiian pro/i, 'haleiwa', 'Haleiwa'],
                   [/triple crown/i, 'north-shore', 'North Shore']];
+  // every QS / Pro Junior / LQS event, for an event whose own page gave no location
+  var _qpAll = null;
+  function qpAll() {
+    if (!_qpAll) { _qpAll = []; ['qs', 'pj', 'lqs'].forEach(function (t) { _qpAll = _qpAll.concat(qpEvents(t)); }); }
+    return _qpAll;
+  }
+  // [venue key, venue name, location]: the event's own location, else the
+  // same event's under another tour's division (LowerTour.sameEventLocation);
+  // ['', '', ''] when the WSL gives none anywhere in the store
   function qpVenue(e) {
-    var k = vkey(e[6]);
-    if (GENERIC[k]) for (var i = 0; i < QS_NAMED.length; i++) if (QS_NAMED[i][0].test(e[4])) return [QS_NAMED[i][1], QS_NAMED[i][2]];
-    return [k, first(e[6]) || 'Venue not recorded'];
+    var loc = e[6] || LowerTour.sameEventLocation(e, qpAll()), k = vkey(loc);
+    if (GENERIC[k]) for (var i = 0; i < QS_NAMED.length; i++) if (QS_NAMED[i][0].test(e[4])) return [QS_NAMED[i][1], QS_NAMED[i][2], loc];
+    return [k, first(loc), loc];
   }
 
   // ── Every result an athlete has in one source, in one shape ────────────────
@@ -9989,7 +10229,9 @@ window.Prof = (function () {
     return (_tourIdx[k] = m);
   }
   function gOf(reg) { return reg.gender === 'm' ? 'men' : 'women'; }
-  var _ent = {};
+  var _ent = {}, _csOff = {}, _intl = null;
+  // {WSL event page: {tab, year, g}} of the QS 6000 INTL events in the Challenger data
+  function intlIdx() { return _intl || (_intl = LowerTour.intlIndex(ds('CS'))); }
   function entries(reg, src) {
     var ck = reg.id + '|' + src;
     if (_ent[ck]) return _ent[ck];
@@ -10009,22 +10251,38 @@ window.Prof = (function () {
               if (!p) return;
               var er = idx[tab + '|' + y] || {};
               var lk = er.location && vkey(er.location) === vkey(tab);
+              // A QS 6000 INTL tab: shown on the Challenger side only for a surfer
+              // who is a Challenger Series surfer that season (LowerTour.csStatus);
+              // the rest are listed under QS alone and noted on the Challenger page
+              var intl = src === 'CS' && (LowerTour.isIntlTab(tab) || er.tier === 'QS 6000');
+              if (intl && LowerTour.csStatus(D, g, n, tab, +y, p) !== 'counted') {
+                (_csOff[reg.id] = _csOff[reg.id] || []).push({ year: +y, tab: tab, place: p, event: er.name || (y + ' ' + tab) });
+                return;
+              }
               out.push({ src: src, name: n, g: g, year: +y, place: p, tab: tab, vkey: vkey(tab),
                          venue: lk ? first(er.location) : tab.replace(/\s+QS$/, ''), loc: er.location || '',
-                         event: er.name || (y + ' ' + tab), url: er.url || '', tier: er.tier === 'QS 6000' ? 'QS 6,000' : src, winner: er.winner || '' });
+                         event: er.name || (y + ' ' + tab), url: er.url || '', tier: intl ? 'QS 6000 INTL' : src, winner: er.winner || '',
+                         intl: intl, sd: er.end ? +String(er.end).replace(/-/g, '') : 0 });
             });
           });
         });
       } else if (QPT[src]) {
         if (typeof qpHasData === 'function' && qpHasData()) {
           var t = QPT[src], E = qpEvents(t);
+          var SM = (typeof QSPJ_DATA !== 'undefined' && QSPJ_DATA.seasons) || null, IX = intlIdx(), CSD = ds('CS');
           names.forEach(function (n) {
             qpResults(n, t).forEach(function (r) {
               var e = E[r[0]];
               if (!e) return;
-              var qv = qpVenue(e);
-              out.push({ src: src, name: n, g: e[3] === 'w' ? 'women' : 'men', year: e[1], place: r[1], ei: r[0], vkey: qv[0],
-                         venue: qv[1], loc: e[6] || '', event: e[1] + ' ' + e[4], url: e[8] || '', tier: e[5] || src });
+              var qv = qpVenue(e), g = e[3] === 'w' ? 'women' : 'men', ix = t === 'qs' ? IX[e[8]] : null, csc = false;
+              // a QS 6000 INTL: does it also count on this surfer's Challenger page?
+              if (ix && CSD && CSD.events) ((reg.sources || {}).CS || []).forEach(function (cn) {
+                var d = ((CSD.events[ix.tab] || {})[g] || {})[cn], cp = d && d.years && Number(d.years[ix.year]);
+                if (cp && LowerTour.csStatus(CSD, g, cn, ix.tab, ix.year, cp) === 'counted') csc = true;
+              });
+              out.push({ src: src, name: n, g: g, year: e[1], place: r[1], pts: r[2], ei: r[0], eid: e[0], vkey: qv[0],
+                         venue: qv[1], loc: qv[2] || '', event: e[1] + ' ' + e[4], ename: e[4], dates: e[7] || '', sd: e[2],
+                         season: LowerTour.seasonOf(e, SM), url: e[8] || '', tier: e[5] || src, intl: !!ix, alsoCS: csc });
             });
           });
         }
@@ -10051,7 +10309,10 @@ window.Prof = (function () {
         }
       }
     } catch (e) { console.warn('[profile]', src, e); }
-    out.sort(function (a, b) { return b.year - a.year || a.place - b.place; });
+    // QS / Pro Junior / LQS: true date order, newest first (the WSL season
+    // groups follow from it); everything else by year, then finish
+    if (QPT[src]) out.sort(function (a, b) { return b.sd - a.sd || a.place - b.place; });
+    else out.sort(function (a, b) { return b.year - a.year || a.place - b.place; });
     return (_ent[ck] = out);
   }
   function medal(src, p) {
@@ -10094,13 +10355,20 @@ window.Prof = (function () {
       .sort(function (x, y) { return y - x; });
     for (var i = 0; i < yrs.length; i++) {
       var s = D.tour_seasons[yrs[i] + '-' + g], row = (s.athletes || []).find(function (x) { return x.name === n; });
-      if (row && Object.keys(row.placings || {}).length) return { yr: yrs[i], season: s, row: row };
+      // on the Challenger Series, a row with only QS 6000 INTL placings and no
+      // ranking is not a Challenger season (LowerTour.csQualifiedRow)
+      if (row && Object.keys(row.placings || {}).length && (src !== 'CS' || LowerTour.csQualifiedRow(s, row))) return { yr: yrs[i], season: s, row: row };
     }
     return null;
   }
   // where the surfer stands now on each WSL tour: the newest season on the
   // season tabs for the CT, Challenger Series and Longboard Tour, and the
   // WSL's current regional tables for the QS, Pro Junior and Longboard QS
+  // "November 21, 2026" -> "21 Nov 2026" (as given, if it is not that shape)
+  function asOfText(a) {
+    var m = /^([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),\s*(\d{4})$/.exec(String(a || '').trim());
+    return m ? m[2] + ' ' + m[1] + ' ' + m[3] : String(a || '');
+  }
   function currentRanks(reg) {
     var out = [], haveCT = false;
     ['CT', 'CS', 'LT'].forEach(function (src) {
@@ -10131,8 +10399,11 @@ window.Prof = (function () {
               (I[i] || []).forEach(function (x) { if (x.t === t && x.c && (!best || x.y > best.y || (x.y === best.y && x.n > best.n))) best = x; });
             });
           });
-          if (best) out.push({ s: src, label: NAME[src] + ' ' + qpRegionName(best.r), rank: best.rank,
-                               title: qpShortLabel(best.l) + ' ' + LONG[src] + ', ' + qpRegionName(best.r) + ' — as of ' + (best.a || '?') });
+          // the chip names the WSL season and region the table is for, and its date
+          if (best) out.push({ s: src, label: NAME[src] + ' ' + LowerTour.seasonLabel(best.l) + ' · ' + qpRegionName(best.r), rank: best.rank,
+                               asof: best.f ? 'final' : best.a ? 'as of ' + asOfText(best.a) : '',
+                               title: LowerTour.seasonLabel(best.l) + ' ' + LONG[src] + ' rankings, ' + qpRegionName(best.r)
+                                 + (best.f ? ' (final)' : ' — as of ' + (best.a || 'date not given')) + '. A regional table: the WSL\'s profile pages may show another table.' });
         });
       }
     } catch (e) { console.warn('[profile] current ranks', e); }
@@ -10152,10 +10423,41 @@ window.Prof = (function () {
     if (TOURS[src]) { var D = ds(src); return ((reg.sources || {})[src] || []).some(function (n) { return D && D.athletes && D.athletes[n]; }); }
     return entries(reg, src).length > 0;
   }
+  // Owner's ruling (13 Dec 2026), for the header's "Primary" label only: a
+  // Challenger label drops to QS when the surfer has no Challenger season in
+  // the last two Challenger seasons the data holds AND has a QS result (a QS
+  // 6000 INTL included) in a later year than their last Challenger season.
+  // With no WSL result since that season, they keep Challenger. A Challenger
+  // season: ranked that season, or on its season tab with a Challenger
+  // (non-INTL) event placing (LowerTour.csQualifiedRow).
+  function csYears(reg) {
+    var D = ds('CS'), ys = {};
+    seasons(reg, 'CS').forEach(function (x) { ys[x.yr] = 1; });
+    var ts = (D && D.tour_seasons) || {};
+    ((reg.sources || {}).CS || []).forEach(function (n) {
+      Object.keys(ts).forEach(function (k) {
+        var row = (ts[k].athletes || []).find(function (x) { return x.name === n; });
+        if (row && LowerTour.csQualifiedRow(ts[k], row)) ys[+k.slice(0, 4)] = 1;
+      });
+    });
+    return Object.keys(ys).map(Number);
+  }
+  var _csLast = null;
+  function csLatestSeason() {
+    if (_csLast != null) return _csLast;
+    var D = ds('CS'), y = 0;
+    Object.keys((D && D.tour_seasons) || {}).forEach(function (k) { y = Math.max(y, +k.slice(0, 4)); });
+    Object.keys((D && D.athletes) || {}).forEach(function (n) { Object.keys(D.athletes[n].rankings || {}).forEach(function (r) { y = Math.max(y, +r); }); });
+    return (_csLast = y);
+  }
+  function csStillPrimary(reg) {
+    var qs = has(reg, 'QS') ? entries(reg, 'QS').map(function (e) { return e.year; }) : [];
+    return !LowerTour.csDropsToQs(csYears(reg), csLatestSeason(), qs);
+  }
   function primary(reg) {
     var full = function (src) { return seasons(reg, src).some(function (s) { return !s.wc; }); };
     if (full('CT')) return 'CT';
-    if (full('CS')) return 'CS';
+    if (full('CS')) return csStillPrimary(reg) ? 'CS' : 'QS';
     if (full('LT')) return 'LT';
     var best = null;
     [['WSG', 'WJSC', 'WLC', 'SUP', 'WPSC', 'KB', 'BB', 'WMSC', 'TANDEM'], ['QS', 'PJ', 'LQS'], ['Olympics', 'PanAm', 'AsianGames'], ['CT', 'CS', 'LT']].some(function (grp) {
@@ -10178,11 +10480,40 @@ window.Prof = (function () {
   }
   function tiles(E, opts) {
     opts = opts || {};
-    return '<div class="pf-tiles">' + E.map(function (e) {
+    return '<div class="pf-tiles' + (opts.v ? ' tall' : '') + '">' + E.map(function (e) {
       var m = medal(e.src, e.place);
-      return '<div class="pf-tile ' + pcls(e.place) + '" title="' + esc(e.event) + '"><div class="pf-tile-t">' + esc(opts.top ? opts.top(e) : e.year)
-        + '</div><div class="pf-tile-p">' + esc(m && opts.medals !== false ? m : ord(e.place)) + '</div><div class="pf-tile-s">' + esc(opts.sub ? opts.sub(e) : e.venue) + '</div></div>';
+      return '<div class="pf-tile ' + pcls(e.place) + '" title="' + esc(opts.title ? opts.title(e) : e.event) + '"><div class="pf-tile-t">' + esc(opts.top ? opts.top(e) : e.year)
+        + '</div><div class="pf-tile-p">' + esc(m && opts.medals !== false ? m : ord(e.place)) + '</div><div class="pf-tile-s">' + esc(opts.sub ? opts.sub(e) : e.venue) + '</div>'
+        + (opts.v ? '<div class="pf-tile-v">' + esc(opts.v(e)) + '</div>' : '') + '</div>';
     }).join('') + '</div>';
+  }
+  // ── QS / Pro Junior / LQS: results by WSL season ──────────────────────────
+  // tier as the tile and table show it; a QS 6000 INTL says so
+  function qpTier(e) { return e.intl ? 'QS 6000 INTL' : e.tier; }
+  function qpTip(e) {
+    return [e.ename, LowerTour.dateText(e.dates) + (e.year ? ' ' + e.year : ''), qpTier(e) + (e.alsoCS ? ' (also counts on the Challenger Series ranking)' : ''),
+            e.loc || 'Location not given by the WSL', ord(e.place) + (e.pts ? ', ' + e.pts.toLocaleString() + ' pts' : '')].filter(Boolean).join('\n');
+  }
+  function seasonHead(s) {
+    var best = Math.min.apply(null, s.items.map(function (e) { return e.place; }));
+    return '<div class="pf-season-h"><b>' + esc(LowerTour.groupTitle(s)) + '</b><span>' + s.items.length + ' event' + (s.items.length !== 1 ? 's' : '')
+      + ' · best ' + esc(ord(best)) + (s.wsl ? '' : ' · held in ' + esc(s.label) + '; the WSL rankings do not place these events in a season') + '</span></div>';
+  }
+  // why a season here can differ from the WSL's own profile page
+  var SEASON_NOTE = '<div class="pf-note top">Seasons follow the WSL ranking each event counts toward. The WSL\'s profile page groups results by calendar year under a “2025/2026”-style label, so the two can differ.</div>';
+  function seasonTiles(ctx, sc, E) {
+    // every season (ruling 13 Dec 2026: no cut to the latest few)
+    var S = LowerTour.bySeason(E), C = LowerTour.seasonCount(S);
+    var head = '<div class="pf-note top">' + E.length + ' event' + (E.length !== 1 ? 's' : '') + ' in ' + C.n + ' season' + (C.n !== 1 ? 's' : '')
+      + (C.unplaced ? ' (counted as in the Seasons box: WSL seasons, plus calendar years for events no WSL ranking places)' : '') + '. Newest first, by event date. '
+      + '<button type="button" class="pf-linkbtn" onclick="Prof.go(' + q(ctx.uid) + ',' + q(sc) + ',\'Events\')">Every event as a table →</button></div>' + SEASON_NOTE;
+    var body = S.map(function (s, i) {
+      return '<div class="pf-season">' + seasonHead(s)
+        + tiles(s.items, { top: function (e) { return (LowerTour.dateText(e.dates) || '') + ' \u2019' + String(Math.floor(e.sd / 10000)).slice(2); }, sub: function (e) { return e.ename; },
+                           v: function (e) { return [qpTier(e) + (e.alsoCS ? ' + CS' : ''), e.venue].filter(Boolean).join(' · '); }, title: qpTip }) + '</div>';
+    }).join('');
+    return head + body
+      + (E.some(function (e) { return e.intl; }) ? '<div class="pf-note">QS 6000 INTL: an international QS 6,000, also kept in the Challenger Series results. “+ CS” marks one that counts on this surfer\'s Challenger Series ranking too. Counted once in every total.</div>' : '');
   }
   function rankChart(S) {
     if (!S.length) return '<div class="pf-empty">No ranking data.</div>';
@@ -10257,7 +10588,7 @@ window.Prof = (function () {
       +   (function () {
             var R = currentRanks(reg);
             return R.length ? '<div class="pf-ranks" aria-label="Current rankings"><span class="pf-ranks-l">Current rankings</span>'
-              + R.map(function (r) { return '<span class="pf-rank" data-sc="' + r.s + '" title="' + esc(r.title) + '"><span class="pf-rank-t">' + esc(r.label) + '</span><span class="pf-rank-n">' + esc(ord(r.rank)) + '</span></span>'; }).join('')
+              + R.map(function (r) { return '<span class="pf-rank" data-sc="' + r.s + '" title="' + esc(r.title) + '"><span class="pf-rank-t">' + esc(r.label) + '</span><span class="pf-rank-n">' + esc(ord(r.rank)) + '</span>' + (r.asof ? '<span class="pf-rank-a">' + esc(r.asof) + '</span>' : '') + '</span>'; }).join('')
               + '</div>' : '';
           })()
       +   (ctx.tags ? '<div class="profile-meta pf-tags">' + ctx.tags + '</div>' : '')
@@ -10363,7 +10694,7 @@ window.Prof = (function () {
       var best = TOURS[s] && bestRank ? ord(bestRank.rank) + ' (' + bestRank.yr + ')' : st.best ? (medal(s, st.best) || ord(st.best)) : '—';
       var meds = {};
       if (ISA[s] || GAMES[s]) E.forEach(function (e) { var m = medal(s, e.place); if (m) meds[m] = (meds[m] || 0) + 1; });
-      var w = st.wins.length, wtxt = ISA[s] || GAMES[s] ? Object.keys(meds).map(function (m) { return meds[m] + ' ' + m.toLowerCase(); }).join(', ') : w ? w + ' win' + (w !== 1 ? 's' : '') : '';
+      var w = (TOURS[s] ? LowerTour.own(st.wins, s) : st.wins).length, wtxt = ISA[s] || GAMES[s] ? Object.keys(meds).map(function (m) { return meds[m] + ' ' + m.toLowerCase(); }).join(', ') : w ? w + ' win' + (w !== 1 ? 's' : '') : '';
       var yrs = st.years.concat(S.map(function (x) { return x.yr; }));
       return '<tr><td><span class="pf-org">' + esc(ORG[s]) + '</span><b>' + esc(LONG[s]) + '</b></td><td>' + esc(span(yrs)) + '</td><td>' + esc(starts)
         + '</td><td class="b">' + esc(best) + '</td><td class="' + (w || wtxt ? 'g' : 'd') + '">' + esc(wtxt || '—')
@@ -10492,6 +10823,12 @@ window.Prof = (function () {
       }), { top: function (e) { return e.year; }, sub: function () { return ''; } }) + '<div class="pf-note">' + (S[0] && S[0].live && S[0].yr === L.yr ? 'Ranked ' + ord(S[0].rank) + ', season in progress.' : 'Finished ' + ord((S.filter(function (x) { return x.yr === L.yr; })[0] || {}).rank) + '.') + '</div>') : '';
       html += '<div class="pf-row">' + card(LONG[sc] + ' ranking by season', rankChart(S), ' style="flex:1 1 420px"') + (strip ? '<div style="flex:1 1 420px;min-width:0">' + strip + '</div>' : '') + '</div>';
       if (ow.length) html += card(NAME[sc] + ' wins (' + ow.length + ')', winsList(ctx, sc, ow));
+      var ie = E.filter(function (e) { return e.intl; }), off = sc === 'CS' ? (_csOff[reg.id] || []) : [];
+      if (ie.length) html += card('QS 6000 INTL results on the Challenger ranking (' + ie.length + ')',
+        tiles(ie, { top: function (e) { return e.year + ' · QS 6000 INTL'; }, sub: function (e) { return e.event.replace(/^\d{4}\s+/, ''); }, title: function (e) { return e.event + (e.loc ? '\n' + e.loc : ''); } })
+        + '<div class="pf-note">International QS 6,000s count toward the Challenger Series ranking for surfers on it that season. They are listed under QS as well, and are never counted here as Challenger events or wins (the boxes above leave them out).</div>');
+      if (off.length) html += '<div class="pf-note">' + off.length + ' QS 6000 INTL result' + (off.length !== 1 ? 's' : '') + ' (' + esc(uniq(off.map(function (o) { return o.year; })).join(', '))
+        + ') ' + (off.length !== 1 ? 'are' : 'is') + ' under QS only: ' + (off.length !== 1 ? 'they' : 'it') + ' came in a season this surfer was not on the Challenger Series rankings. <button type="button" class="pf-linkbtn" onclick="Prof.go(' + q(ctx.uid) + ',\'QS\')">Open QS →</button></div>';
       return html;
     }
     var meds = {};
@@ -10502,7 +10839,11 @@ window.Prof = (function () {
       bl.push({ l: 'Finals', v: st.finals, s: '1st or 2nd' });
       bl.push({ l: 'Best result', v: ord(st.best), s: E.filter(function (e) { return e.place === st.best; }).length + '×' });
       bl.push({ l: 'Events', v: st.events, s: span(st.years) });
-      bl.push({ l: 'Seasons', v: st.years.length, s: '' });
+      // each season once: WSL seasons, plus calendar years of unplaced events
+      // that none of those seasons covers (LowerTour.seasonCount)
+      var sc_ = LowerTour.seasonCount(LowerTour.bySeason(E));
+      bl.push({ l: 'Seasons', v: sc_.n, s: !sc_.unplaced ? 'as the WSL counts them' : !sc_.wsl ? 'calendar years'
+        : !sc_.extra ? 'WSL seasons' : sc_.wsl + ' WSL + ' + sc_.extra + ' calendar year' + (sc_.extra !== 1 ? 's' : '') });
       bl.push({ l: 'Avg finish', v: st.avg ? st.avg.toFixed(1) : '—', s: 'all events' });
     } else {
       bl.push({ l: 'Appearances', v: st.events, s: span(st.years) });
@@ -10524,14 +10865,17 @@ window.Prof = (function () {
       if (bl.length < 6) bl.push({ l: 'Years', v: span(st.years), s: st.years.length + ' season' + (st.years.length !== 1 ? 's' : '') });
     }
     html += boxes(bl);
-    html += card('Results, newest first', tiles(E.slice(0, 18), { top: function (e) { return e.year + (e.wsg ? ' · WSG' : '') + (e.div && !QPT[sc] ? ' · ' + e.div : ''); }, sub: function (e) { return QPT[sc] ? e.tier + ' · ' + e.venue : e.venue; } }));
+    if (QPT[sc]) html += card('Results by season', seasonTiles(ctx, sc, E));
+    else html += card('Results, newest first', tiles(E.slice(0, 18), { top: function (e) { return e.year + (e.wsg ? ' · WSG' : '') + (e.div ? ' · ' + e.div : ''); }, sub: function (e) { return e.venue; } })
+      + (E.length > 18 ? '<div class="pf-note">The latest 18 of ' + E.length + ' results. <button type="button" class="pf-linkbtn" onclick="Prof.go(' + q(ctx.uid) + ',' + q(sc) + ',\'Events\')">Every event →</button></div>' : ''));
     if (st.wins.length && QPT[sc]) html += card('Wins (' + st.wins.length + ')', winsList(ctx, sc, st.wins));
     return html;
   }
   function winsList(ctx, sc, W) {
     return '<ul class="pf-wins">' + W.map(function (e) {
-      return '<li><span class="y">' + e.year + '</span>' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(e.event) + '</a>' : '<span>' + esc(e.event) + '</span>')
-        + '<span class="d">' + esc([QPT[sc] ? e.tier : '', e.venue].filter(Boolean).join(' · ')) + '</span></li>';
+      var lab = e.ename || e.event;            // a QS / PJ / LQS event's own name (its year is beside it)
+      return '<li><span class="y">' + e.year + '</span>' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(lab) + '</a>' : '<span>' + esc(lab) + '</span>')
+        + '<span class="d">' + esc([QPT[sc] ? qpTier(e) : '', e.venue].filter(Boolean).join(' · ')) + '</span></li>';
     }).join('') + '</ul>';
   }
   function seasonsPane(ctx, sc) {
@@ -10543,6 +10887,7 @@ window.Prof = (function () {
   // ── Venues: one row per venue, a column per season ──────────────────────────
   function venuesPane(ctx, sc) {
     var E = entries(ctx.reg, sc);
+    if (TOURS[sc]) E = LowerTour.own(E, sc);           // QS 6000 INTL results are in the QS venues
     if (!E.length) return '<div class="pf-empty">No results with a venue.</div>';
     var years = uniq(E.map(function (e) { return e.year; })).sort(function (a, b) { return b - a; }).slice(0, 8).reverse();
     var rows = {};
@@ -10574,9 +10919,23 @@ window.Prof = (function () {
   }
 
   // ── Events list (QS, Pro Junior, ISA, Games) ────────────────────────────────
+  // QS / Pro Junior / LQS: every event, grouped by WSL season, in date order
+  function qpEventsTable(ctx, sc, E) {
+    return LowerTour.bySeason(E).map(function (s) {
+      return '<tr class="pf-grp"><td colspan="5">' + seasonHead(s) + '</td></tr>' + s.items.map(function (e) {
+        return '<tr><td class="d nw">' + esc((LowerTour.dateText(e.dates) || '') + ' ' + Math.floor(e.sd / 10000)) + '</td><td>'
+          + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(e.ename) + '</a>' : esc(e.ename))
+          + '<div class="pf-sm">' + (e.intl ? '<span class="pf-tag" title="International QS 6,000, also kept in the Challenger Series results">QS 6000 INTL</span>'
+              + (e.alsoCS ? ' <span class="pf-tag cs" title="Counts on this surfer\'s Challenger Series ranking that season">+ Challenger</span>' : '') : esc(e.tier)) + '</div>'
+          + '<div class="pf-sm pf-qpv">' + (e.vkey ? vbtn(ctx.uid, sc, e) : 'Venue not given by the WSL') + '</div></td>'
+          + '<td class="v">' + (e.vkey ? vbtn(ctx.uid, sc, e) : '<span class="pf-sm">Not given by the WSL</span>') + '</td>'
+          + '<td><span class="pf-cell ' + pcls(e.place) + '">' + e.place + '</span></td><td class="r">' + (e.pts ? e.pts.toLocaleString() : '—') + '</td></tr>';
+      }).join('');
+    }).join('');
+  }
   function eventsPane(ctx, sc) {
     var reg = ctx.reg, E = entries(reg, sc), D = ds(sc), team = D && D.teams;
-    var rows = E.map(function (e) {
+    var rows = QPT[sc] ? qpEventsTable(ctx, sc, E) : E.map(function (e) {
       var m = medal(sc, e.place), tm = team ? teamOf(D, e) : null;
       return '<tr><td class="b">' + e.year + (e.wsg ? isaWsgEraTag({ wsgDivision: true }) : '') + '</td><td>' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(e.event) + '</a>' : esc(e.event))
         + (QPT[sc] ? '<div class="pf-sm">' + esc(e.tier) + '</div>' : '') + '</td><td>' + (e.vkey ? vbtn(ctx.uid, sc, e) : esc(e.venue)) + '</td>'
@@ -10596,8 +10955,8 @@ window.Prof = (function () {
       else if (sc === 'PanAm') old = regEach(reg, sc, buildRegPanAmCard);
       else if (sc === 'AsianGames') old = regEach(reg, sc, buildRegAgCard);
     } catch (e) { console.warn('[profile] full record', sc, e); }
-    return card('Every event', '<div class="pf-scroll"><table class="pf-table"><thead><tr><th>Year</th><th>Event</th><th>Venue</th>' + (QPT[sc] ? '' : '<th>Division</th>')
-      + '<th>Finish</th>' + (team ? '<th class="c">Team</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
+    return card('Every event' + (QPT[sc] ? ' · ' + E.length + ', newest first' : ''), (QPT[sc] ? SEASON_NOTE : '') + '<div class="pf-scroll"><table class="pf-table' + (QPT[sc] ? ' pf-qpev' : '') + '"><thead><tr><th>' + (QPT[sc] ? 'Date' : 'Year') + '</th><th>Event</th><th>Venue</th>' + (QPT[sc] ? '' : '<th>Division</th>')
+      + '<th>Finish</th>' + (QPT[sc] ? '<th class="r">Pts</th>' : '') + (team ? '<th class="c">Team</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>'
       + (team ? '<div class="pf-note">Team = the nation\'s overall ranking at that event.'
         + (E.some(function (e) { return e.squad; }) ? ' Where a squad is named, it is that squad\'s ranking (the nation entered two).' : '') + '</div>' : ''))
       + (old ? '<details class="pf-more"><summary>Full record (previous layout)</summary>' + legacy(old) + '</details>' : '');
@@ -10635,12 +10994,9 @@ window.Prof = (function () {
     var reg = ctx.reg, grp = ORG[sc], srcs = GROUPS.filter(function (g) { return g[0] === grp; })[0][1];
     var all = [];
     srcs.forEach(function (s) { entries(reg, s).forEach(function (e) { if (e.vkey === key) all.push(e); }); });
-    // a Challenger event run as a QS 6,000 is in both the CS sheet and the QS
-    // pages: count it once, as the Challenger result
-    var csQs = {};
-    all.forEach(function (e) { if (e.src === 'CS' && /QS/.test(e.tier)) csQs[e.year + '|' + e.place] = 1; });
-    all = all.filter(function (e) { return !(e.src === 'QS' && /6,000/.test(e.tier) && csQs[e.year + '|' + e.place]); })
-      .sort(function (a, b) { return b.year - a.year || a.place - b.place; });
+    // a QS 6000 INTL is in both the CS sheet and the QS pages: count it once,
+    // as the Challenger copy (listed first), matched on the WSL event page
+    all = LowerTour.once(all).sort(function (a, b) { return b.year - a.year || a.place - b.place; });
     var levels = uniq(all.map(function (e) { return e.src; }));
     var E = level ? all.filter(function (e) { return e.src === level; }) : all;
     var st = stats(E), lab = (all[0] || {}).venue || key, loc = (all.filter(function (e) { return e.loc; })[0] || {}).loc || '';
@@ -10997,6 +11353,20 @@ window.Ex = (function () {
   function isPh(n) { return /^event (not completed|incomplete|cancell?ed)$/i.test(String(n || '').trim()); }
   function who(n) { return D().athletes[n] ? '<a href="#athletes/' + encodeURIComponent(n) + '">' + esc(n) + '</a>' : esc(n); }
   function evHref(tab, y, g) { return '#events/' + encodeURIComponent(tab) + (y ? '/' + y + '/' + GK[g] : ''); }
+  // A QS 6000 INTL tab on the Challenger Series: entrants who are not Challenger
+  // surfers that season (LowerTour.csStatus: not ranked and no CS event on that
+  // season's tab) are marked, never removed. years: {year: place} to test.
+  function intlTab(tab) { return tour() === 'cs' && typeof LowerTour !== 'undefined' && LowerTour.isIntlTab(tab); }
+  function qsOnlyMark(tab, g, n, years) {
+    if (!intlTab(tab)) return '';
+    var ys = Object.keys(years || {}), st = ys.map(function (y) { return LowerTour.csStatus(D(), g, n, tab, +y, years[y]); });
+    if (!ys.length || st.indexOf('counted') !== -1) return '';
+    var unk = st.indexOf('unknown') !== -1;
+    return ' <span class="ex-qsonly' + (unk ? ' unk' : '') + '" title="' + (unk ? 'The season tab cannot tell whether this surfer was a Challenger surfer that season' : 'Not a Challenger Series surfer that season: this result counts toward the QS only') + '">' + (unk ? 'QS?' : 'QS only') + '</span>';
+  }
+  function qsOnlyKey(tab) {
+    return intlTab(tab) ? '<div class="ex-note" style="margin:10px 0 0"><span class="ex-qsonly">QS only</span> not a Challenger Series surfer that season (not on its Challenger rankings and no Challenger event on its season tab): the result counts toward the QS, not the Challenger ranking.</div>' : '';
+  }
   function divs() { return SecF.div === 'both' ? ['women', 'men'] : [SecF.div]; }
   function HD() { return (window.Heats && Heats.db) ? Heats.db(tour()) : {}; }      // this tour's heat data
   function hFrom() { var d = HD(); return d.INDEX ? d.INDEX.from : null; }           // first year with heat scores
@@ -11257,14 +11627,14 @@ window.Ex = (function () {
       var head = cols.map(function (c, i) { return '<th class="' + (i ? 'r' : 'stick') + '"><button type="button" class="' + (k === c[0] ? 'on' : '') + '" onclick="Ex.ssort(\'' + c[0] + '\')">' + c[1] + (k === c[0] ? (dir > 0 ? ' ▲' : ' ▼') : '') + '</button></th>'; }).join('');
       function v(x, dp) { return x == null ? '<span class="ex-dim">—</span>' : dp != null ? x.toFixed(dp) : x; }
       var body = rows.map(function (r) {
-        return '<tr><td class="stick">' + who(r.name) + '</td><td class="r">' + r.apps + '</td><td class="r">' + r.wins + '</td><td class="r">' + r.finals + '</td>'
+        return '<tr><td class="stick">' + who(r.name) + qsOnlyMark(T.tab, g, r.name, m[r.name].years) + '</td><td class="r">' + r.apps + '</td><td class="r">' + r.wins + '</td><td class="r">' + r.finals + '</td>'
           + (all ? '<td class="r">' + v(r.sf) + '</td><td class="r">' + v(r.qf) + '</td>' : '') + '<td class="r">' + r.best + '</td><td class="r">' + r.avg.toFixed(1) + '</td>'
           + (R ? '<td class="r">' + v(r.hw) + '</td><td class="r">' + (r.hp == null ? '<span class="ex-dim">—</span>' : Math.round(r.hp) + '%') + '</td>' : '') + '</tr>';
       }).join('');
       return '<div class="ex-panel"><span class="ex-h">' + G[g] + ' · ' + rows.length + ' surfers</span>' + (rows.length
         ? '<div class="ex-scroll"><table class="ex-t"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' : '<div class="ex-dim">No ' + G[g].toLowerCase() + '&#39;s results in this era.</div>')
         + '<div class="ex-note" style="margin:12px 0 0">' + (all ? 'SF and QF are the counts kept on the Sheet. ' : 'SF and QF are kept for all time only, so they are hidden while an era is chosen. ')
-        + (R ? 'Heat wins are from ' + hFrom() + ' on and are not narrowed by the era.' : '') + '</div></div>';
+        + (R ? 'Heat wins are from ' + hFrom() + ' on and are not narrowed by the era.' : '') + '</div>' + qsOnlyKey(T.tab) + '</div>';
     }).join('');
   }
   function editionsHtml(T, gs) {
@@ -11284,7 +11654,7 @@ window.Ex = (function () {
     var bracket = '<div id="ex-bracket" data-k="' + y + g + '"></div>', note = '';
     if (hFrom() == null || y < hFrom()) note = '<div class="ex-note">Placings only.' + (hFrom() != null ? ' Heat scores are held from ' + hFrom() + '.' : '') + '</div>';
     var pl = places.length ? '<div class="ex-panel"><span class="ex-h">Finishing places · ' + places.reduce(function (a, p) { return a + byPlace[p].length; }, 0) + ' surfers</span><div class="ex-places">'
-      + places.map(function (p) { return '<div><b>' + (typeof csOrdinal === 'function' ? csOrdinal(p) : p) + '</b> ' + byPlace[p].sort().map(who).join(', ') + '</div>'; }).join('') + '</div></div>'
+      + places.map(function (p) { return '<div><b>' + (typeof csOrdinal === 'function' ? csOrdinal(p) : p) + '</b> ' + byPlace[p].sort().map(function (n) { var o = {}; o[y] = p; return who(n) + qsOnlyMark(T.tab, g, n, o); }).join(', ') + '</div>'; }).join('') + '</div>' + qsOnlyKey(T.tab) + '</div>'
       : '<div class="ex-panel"><div class="ex-dim">No placings are recorded for this edition' + (r && r.winner && !isPh(r.winner) ? '; the Events index names ' + who(r.winner) + ' as the winner' : '') + '.</div></div>';
     if (!note) setTimeout(function () { loadBracket(T, y, g); }, 0);
     return head + note + bracket + pl;
@@ -11650,7 +12020,17 @@ window.Sx = (function () {
       return '<div class="ex-panel"><span class="ex-h">Year-end ranking · ' + rk.length + ' surfers</span><div class="ex-scroll"><table class="ex-t"><thead><tr><th class="r" style="width:40px">#</th><th>Surfer</th></tr></thead><tbody>'
         + rk.map(function (r) { return '<tr><td class="r sx-rk">' + r.rank + '</td><td>' + name(r.name) + '</td></tr>'; }).join('') + '</tbody></table></div></div>';
     }
-    var tabs = colTabs(T, y, g), aths = ranked(T, y, g);
+    var tabs = colTabs(T, y, g), all = ranked(T, y, g), aths = all, qsOnly = [];
+    function intlCol(k) { return tour() === 'cs' && (LowerTour.isQsCol(k) || LowerTour.isIntlTab(tabs[k])); }
+    // Challenger Series: a surfer with only QS 6000 INTL placings and no ranking
+    // this season is not a Challenger surfer for it (the tab carries every
+    // past CS surfer: cs_qs.py); listed under QS, counted in the note below.
+    // Only those rows are left out: every other row shows as before.
+    if (tour() === 'cs') aths = all.filter(function (a) {
+      if (!LowerTour.intlOnlyRow(T, a)) return true;
+      qsOnly.push(a.name);
+      return false;
+    });
     var head = T.events.map(function (k, i) {
       var todo = I.done.indexOf(k) === -1, t = tabs[k];
       return '<th class="c" title="' + esc(t || k) + '">' + (t ? '<a href="#events/' + encodeURIComponent(t) + '/' + y + '/' + GK[g] + '">' + esc(k) + '</a>' : '<span style="color:' + (todo ? '#94a3b8' : '#001834') + '">' + esc(k) + '</span>')
@@ -11658,12 +12038,9 @@ window.Sx = (function () {
     }).join('');
     // A mid-season cut shows in the table itself: from one event on, the field is
     // three-quarters or less of what it had been. The WSL Finals are not a cut.
-    var cut = [], most = 0, cutAt = -1;
-    I.done.forEach(function (k) {
-      var n = aths.filter(function (x) { return x.placings && x.placings[k] != null; }).length;
-      if (tabs[k] === 'WSL Finals' || /finals/i.test(k)) return;
-      if (most && n <= 0.75 * most) cut.push(k); else { if (cut.length) cut = []; if (n > most) most = n; }
-    });
+    // Read from the full season tab (every row, as before), and never from a
+    // QS 6000 INTL column: those fields are the QS's, not the Challenger's.
+    var cutAt = -1, cut = LowerTour.midSeasonCut(all, I.done, function (k) { return tabs[k] === 'WSL Finals' || /finals/i.test(k) || intlCol(k); });
     if (cut.length) {
       aths.some(function (x, i) { if (i && !cut.some(function (k) { return x.placings && x.placings[k] != null; })) { cutAt = i; return true; } return false; });
       if (cutAt < 5) cutAt = -1;
@@ -11681,7 +12058,10 @@ window.Sx = (function () {
     return '<div class="ex-panel"><div style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin-bottom:12px"><span class="ex-h" style="margin:0">Rankings' + (I.live ? ' after event ' + I.done.length : '') + ' · place at every event</span>'
       + '<div class="sx-lg"><span><i style="background:#b54708"></i>Win</span><span><i style="background:#1a7549"></i>Runner-up</span><span><i style="background:#1f5fa8"></i>Semi-final</span><span><i style="background:#6b3fd8"></i>Quarter-final</span><span><i style="background:#e2e8f0"></i>9th to 16th</span><span><i style="background:#f8fafc;border:1px solid #e2e8f0"></i>17th or lower</span></div></div>'
       + '<div class="ex-scroll"><table class="ex-t sx-t2" style="min-width:' + (260 + T.events.length * 58) + 'px"><thead><tr><th class="stick r" style="width:40px;min-width:40px">#</th><th class="stick2">Surfer</th>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>'
-      + '<div class="ex-note" style="margin:12px 0 0">' + (I.live ? 'Ranks are live until ' + esc(I.todo.join(', ')) + ' ' + (I.todo.length > 1 ? 'are' : 'is') + ' surfed. ' : '') + '“–” means the surfer did not compete at that event. Ranking points are not held, so there is no points column.</div></div>';
+      + '<div class="ex-note" style="margin:12px 0 0">' + (I.live ? 'Ranks are live until ' + esc(I.todo.join(', ')) + ' ' + (I.todo.length > 1 ? 'are' : 'is') + ' surfed. ' : '') + '“–” means the surfer did not compete at that event. Ranking points are not held, so there is no points column.'
+      + (T.events.some(intlCol) ? ' Columns marked QS are QS 6000 INTL events, which count here for surfers on the Challenger rankings.' : '')
+      + (qsOnly.length ? ' ' + qsOnly.length + ' other surfer' + (qsOnly.length !== 1 ? 's' : '')
+        + ' on the season tab surfed only QS 6000 INTL events this season and ' + (qsOnly.length !== 1 ? 'are' : 'is') + ' not listed: their results are under QS.' : '') + '</div></div>';
   }
   function raceHtml(y, g, I) {
     var T = I.T, n = I.done.length, keys = [];
