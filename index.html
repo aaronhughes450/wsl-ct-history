@@ -1795,7 +1795,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261220155530"></script>
+<script src="data.js?v=20261221171046"></script>
 <script src="qspj.js?v=20261212084633" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261212090414" onerror="this.remove()"></script>
 <script src="registry.js?v=20261212090414" onerror="this.remove()"></script>
@@ -5260,13 +5260,30 @@ function qpRenderEvents() {
 }
 function qpSetYear(y) { qpYear = parseInt(y, 10); qpOpen = null; qpRenderEvents(); }
 function qpToggleEvent(key) { qpOpen = qpOpen === key ? null : key; qpRenderEvents(); }
+// The owner's audit-card rulings (qspj_rulings.json, 15 Dec 2026), app copy only:
+// QSPJ_DATA.marks {event key: {fh: [athlete], nc: [athlete]}} -- a placing worked
+// out from the WSL's heats ("from the heats", no points), or one never checked
+// for a no-show ("not checked"); QSPJ_DATA.event_notes {event key: text}.
+function qpMark(key, i) {
+  var m = qpHasData() && QSPJ_DATA.marks && QSPJ_DATA.marks[key];
+  if (!m) return '';
+  var tag = function (txt, tip) {
+    return ' <span class="qp-mark" title="' + escHtml(tip) + '" style="font-size:0.6rem;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:#7a5a00;background:#fff4cc;border-radius:3px;padding:1px 5px;white-space:nowrap">' + txt + '</span>';
+  };
+  return ((m.fh || []).indexOf(i) !== -1 ? tag('from the heats', 'The WSL prints no placing here: worked out from its heats (no points)') : '')
+    + ((m.nc || []).indexOf(i) !== -1 ? tag('not checked', 'Not checked for a no-show: the heats the WSL published for this event are incomplete') : '');
+}
+function qpEventNote(key) {
+  var n = qpHasData() && QSPJ_DATA.event_notes && QSPJ_DATA.event_notes[key];
+  return n ? '<div class="qp-evnote" style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:0.72rem;color:#7a5a00;background:#fffbea">' + escHtml(n) + '</div>' : '';
+}
 function qpEventDetail(e) {
   var Q = qpIndex(), f = e[9], rows = '';
   for (var i = 0; i < f.length; i += 3) {
     var a = Q.A[f[i]], p = f[i + 1];
     rows += '<tr style="background:' + qpRowBg(p) + '">'
       + '<td style="' + QP_TD + ';width:60px"><span class="chip ' + qpPlaceCls(p) + '">' + csOrdinal(p) + '</span></td>'
-      + '<td style="' + QP_TD + '"><a href="#' + qpTour + '/' + f[i] + '" style="color:#001834;font-weight:700;text-decoration:none">' + escHtml(a[0]) + '</a></td>'
+      + '<td style="' + QP_TD + '"><a href="#' + qpTour + '/' + f[i] + '" style="color:#001834;font-weight:700;text-decoration:none">' + escHtml(a[0]) + '</a>' + qpMark(e[0], f[i]) + '</td>'
       + '<td style="' + QP_TD + ';color:#5a7090;font-size:0.74rem">' + escHtml(a[1]) + '</td>'
       + '<td style="' + QP_TD + ';color:#5a7090;font-size:0.74rem;text-align:right">' + (f[i + 2] ? f[i + 2].toLocaleString() : '—') + '</td></tr>';
   }
@@ -5274,6 +5291,7 @@ function qpEventDetail(e) {
     + '<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-bottom:1px solid #e2e8f0;gap:12px;flex-wrap:wrap">'
     +   '<span style="font-size:0.72rem;color:#5a7090">' + escHtml([e[5], e[7]].filter(Boolean).join(' · ')) + '</span>'
     +   '<a href="' + e[8] + '" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="font-size:0.66rem;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#001834">View on WSL ↗</a></div>'
+    + qpEventNote(e[0])
     + '<table style="width:100%;border-collapse:collapse"><thead><tr><th style="' + QP_TH + '">Place</th><th style="' + QP_TH + '">Athlete</th>'
     + '<th style="' + QP_TH + '">Nation</th><th style="' + QP_TH + ';text-align:right">Pts</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
 }
@@ -5413,6 +5431,12 @@ function qpRankChips(name, tour) {
     + (intl || rg.length ? '<div class="qp-rk-note" style="font-size:0.66rem;color:#94a3b8;margin-top:4px">Before 2021 the QS had one International ranking; its regional lists are named in the season headings'
       + (rg.length ? '<span class="qp-rg-more">. Regional lists of seasons with no results here: ' + rg.map(function (x) { return escHtml(x.text); }).join(' · ') + '</span>' : '') + '.</div>' : '') + '</div>';
 }
+// the owner's rulings on the ranking pages (QSPJ_DATA.ranking_notes, "tour:g:region:label"):
+// the "best N results" rule worded as inferred, the 2026/27 totals as the WSL prints them
+function qpRankNote(t) {
+  var N = qpHasData() && QSPJ_DATA.ranking_notes, n = N && N[t.t + ':' + t.g + ':' + t.r + ':' + t.l];
+  return n ? ' · ' + n : '';
+}
 function qpRenderRankings() {
   // the International QS lists (held history, flag on only) are offered as region 1
   var tabs = qpRk().concat(qpRkIntl()), tour = qpTour, g = qpGender === 'women' ? 'w' : 'm';
@@ -5435,7 +5459,7 @@ function qpRenderRankings() {
   var t = seasons.filter(function (x) { return x.l === qpRkLabel; })[0];
   if (!t) { tb.innerHTML = '<tr><td colspan="4" class="no-data">No rankings for this region</td></tr>'; return; }
   document.getElementById('qp-rk-status').textContent = (t.f ? 'Final rankings' : 'Current rankings') + (t.a ? ' — as of ' + t.a : '') + ' · ' + t.rows.length + ' surfers'
-    + (t.h ? ' · the single QS ranking before 2021' : '');
+    + (t.h ? ' · the single QS ranking before 2021' : '') + qpRankNote(t);
   document.getElementById('qp-rk-link').innerHTML = '<a href="' + t.u + '" target="_blank" rel="noopener" style="color:#001834;font-weight:800;letter-spacing:0.12em;text-transform:uppercase">View on WSL ↗</a>';
   var Q = qpIndex();
   tb.innerHTML = t.rows.map(function (row) {
