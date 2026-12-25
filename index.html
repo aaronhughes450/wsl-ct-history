@@ -1797,7 +1797,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261225021934"></script>
+<script src="data.js?v=20261225025543"></script>
 <script src="qspj.js?v=20261212084633" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261212090414" onerror="this.remove()"></script>
 <script src="registry.js?v=20261212090414" onerror="this.remove()"></script>
@@ -2851,10 +2851,30 @@ function eventDateYear(name, year) {
 // index; owner, 25 Dec 2026: "As a 2026/27 season"). A season goes by its first year.
 // csSeasonOf: the season of the event run at a tab in a year. csSeasonLabel: "2026/27" for 2026;
 // a season the Sheet's heading gives no such label for reads as its year.
+// Places at a tab in a year that no index row's Tab names belong to a row with its Tab cell blank: the one with the tab's
+// name in its own, or, with none, any of that year and kind (QS 6000 or not) where all of those sit in one season.
 function csSeasonOf(tab, year, gender) {
   const o = typeof CS_SEASON !== 'undefined' && CS_SEASON && CS_SEASON.of && CS_SEASON.of[gender];
-  return (o && o[tab + '|' + year]) || +year;
+  if (o && o[tab + '|' + year]) return o[tab + '|' + year];
+  const rows = csIndexRows(gender);
+  if (rows.some(r => r.tab === tab && +r.year === +year)) return +year;
+  const bare = rows.filter(r => !r.tab && r.season && +r.year === +year), kin = bare.filter(r => csIsQsRow(r) === LowerTour.isIntlTab(tab)), named = kin.find(r => isNoTabRowOf(r, tab, year));
+  if (named) return +named.season;
+  const all = [...new Set(kin.map(r => +r.season))];
+  return all.length === 1 ? all[0] : +year;
 }
+// the Challenger's Events index: the rows with a winner, and those still without one
+function csIndexRows(gender) {
+  return ((typeof CS_DATA !== 'undefined' && CS_DATA && (CS_DATA.event_results || {})[gender]) || [])
+    .concat((typeof CS_SEASON_SCHEDULE !== 'undefined' && CS_SEASON_SCHEDULE && CS_SEASON_SCHEDULE[gender]) || []);
+}
+function csIsQsRow(r) { return !!r.qs || /^QS/i.test(r.tier || '') || LowerTour.isIntlTab(r.tab); }
+// an index row with no Tab, whose name has the tab's in it, and the event run at that tab in a year
+function isNoTabRowOf(r, tab, year) {
+  return !r.tab && !!tab && +r.year === +year && (' ' + (r.name || '') + ' ').toLowerCase().includes(' ' + String(tab).toLowerCase().replace(/ qs$/, '') + ' ');
+}
+// The season of an Events index row: the heading it sits under, which the build sends with it (generate.py read_event_results).
+function csRowSeason(r, gender) { return +r.season || csSeasonOf(r.tab, r.year, gender); }
 // The Winner cell's status words, for an event with no winner to name: 'cancelled', 'not completed', 'pending' (postponed,
 // or nothing known yet: still to be decided); '' for a surfer's name. The words are wsl_lib/winners.py's.
 function winnerStatus(w) {
@@ -12134,7 +12154,7 @@ window.Ex = (function () {
     var d = D(), tabs = {}, maxY = 0;                // maxY: the newest season
     ['women', 'men'].forEach(function (g) {
       (d.event_results[g] || []).forEach(function (r) {
-        var y = +r.year; if (r.winner && !isPh(r.winner) && sea(r.tab, y, g) > maxY) maxY = sea(r.tab, y, g);
+        var y = +r.year; var ys = tour() === 'cs' ? csRowSeason(r, g) : y; if (r.winner && !isPh(r.winner) && ys > maxY) maxY = ys;
         if (!r.tab || !d.events[r.tab]) return;
         var T = tabs[r.tab] || (tabs[r.tab] = { tab: r.tab, rows: { women: {}, men: {} }, loc: '', locY: 0 });
         T.rows[g][y] = r;
@@ -12651,7 +12671,7 @@ window.Sx = (function () {
 
   // the Challenger's seasons can straddle two years: the season of an index row, the seasons' labels
   // and the events still waiting on a result (generate.py CS_SEASON, CS_SEASON_SCHEDULE)
-  function sea(r, g) { return tour() === 'cs' ? csSeasonOf(r.tab, r.year, g) : +r.year; }
+  function sea(r, g) { return tour() === 'cs' ? csRowSeason(r, g) : +r.year; }
   function lab(y) { return tour() === 'cs' ? csSeasonLabel(y) : String(y); }
   function waiting(y, g) {                     // this season's own only
     if (tour() !== 'cs') return [];
@@ -12701,19 +12721,49 @@ window.Sx = (function () {
   // the season table's short column keys matched to event tabs, and the year each ran, by the places in them
   function colTabs(T, y, g) { var c = colRuns(T, y, g), out = {}; Object.keys(c).forEach(function (k) { out[k] = c[k].tab; }); return out; }
   function colRuns(T, y, g) {
-    var d = D(), runs = evRows(y, g).filter(function (r) { return r.tab; }), out = {}, cs = tour() === 'cs';
-    // on the Challenger Series a QS 6000 INTL column is one of the season's QS 6000 events, any other a Challenger event
-    var qs = cs ? qsRows(y, g).filter(function (r) { return r.tab; }) : [];
-    // and an event whose places are in before its winner is one of them too, or its column is taken for another event's
-    if (cs) waiting(y, g).forEach(function (e) { if (e.tab) (LowerTour.isIntlTab(e.tab) ? qs : runs).push(e); });
+    if (tour() === 'cs') return csColRuns(T, y, g);
+    var d = D(), runs = evRows(y, g).filter(function (r) { return r.tab; }), out = {};
     T.events.forEach(function (k) {
-      var best = null, score = 0, held = cs && (T.prog_keys || []).length ? T.athletes.filter(function (a) { return a.placings && a.placings[k] != null; }).length : 0;
-      (cs && LowerTour.isQsCol(k) ? qs : runs).forEach(function (r) {
+      var best = null, score = 0;
+      runs.forEach(function (r) {
         var m = (d.events[r.tab] || {})[g] || {}, s = 0;
         T.athletes.forEach(function (a) { var p = a.placings && a.placings[k]; if (p != null && m[a.name] && m[a.name].years && m[a.name].years[r.year] === p) s++; });
         if (s > score) { score = s; best = { tab: r.tab, year: +r.year }; }
       });
-      if (best && score >= 3 && score * 2 >= held) out[k] = best;     // (a few places are the same at any two events; the seasons before 2026/27, with no ranking columns, read as they did)
+      if (best && score >= 3) out[k] = best;
+    });
+    return out;
+  }
+  // A Challenger season's column is the event whose places it holds, or none: {column: {tab, year, before}}. Looked for among
+  // the season's own events first (every event tab with places for it, its winner in or not), then among those of the season
+  // before (before: true), as a season tab can count one of them: 2021's SYD is the 2020 Sydney Surf Pro (owner, 25 Dec 2026:
+  // "Yes, open Sydney 2020"). A few places are the same at any two events (under a third of them so far), so one is taken only
+  // where three quarters of the column's places are its own, no other event has as many, and, where the heading does not name
+  // it, three quarters of the season's surfers in it have their place in the column too. A QS 6000 INTL column is a QS 6000, any other
+  // column a Challenger event.
+  function csColRuns(T, y, g) {
+    var E = D().events, own = [], prior = [], out = {}, intl = {};
+    (D().event_results[g] || []).forEach(function (r) { if (r.tab && /^QS/i.test(r.tier || '')) intl[r.tab] = 1; });
+    Object.keys(E).forEach(function (tab) {
+      var m = E[tab][g] || {}, ys = {}, qs = !!intl[tab] || LowerTour.isIntlTab(tab);
+      Object.keys(m).forEach(function (n) { Object.keys(m[n].years || {}).forEach(function (yr) { if (m[n].years[yr] != null) ys[yr] = 1; }); });
+      Object.keys(ys).forEach(function (yr) {
+        if (+yr < y - 1 || +yr > +y + 1) return;
+        var s = csSeasonOf(tab, yr, g), e = { tab: tab, name: tab, year: +yr, own: !qs, m: m };
+        if (s === +y) own.push(e); else if (s === y - 1) prior.push(e);
+      });
+    });
+    function at(e, n) { var a = e.m[n]; return a && a.years ? a.years[e.year] : null; }
+    T.events.forEach(function (k) {
+      var qs = LowerTour.isQsCol(k), held = T.athletes.filter(function (a) { return a.placings && a.placings[k] != null; });
+      [own, prior].some(function (L, before) {
+        var top = L.filter(function (e) { return e.own === !qs; }).map(function (e) { return { e: e, n: held.filter(function (a) { return at(e, a.name) === a.placings[k]; }).length }; })
+          .sort(function (a, b) { return b.n - a.n; }), t = top[0];
+        if (!t || t.n < 3 || t.n * 4 < held.length * 3 || (top[1] && top[1].n === t.n)) return false;
+        if (!fits(k, t.e) && t.n * 4 < T.athletes.filter(function (a) { return at(t.e, a.name) != null; }).length * 3) return false;
+        out[k] = { tab: t.e.tab, year: t.e.year, before: !!before };
+        return true;
+      });
     });
     return out;
   }
@@ -12757,8 +12807,15 @@ window.Sx = (function () {
   // places are in; placed, its places are in; no, its No. in the index, where a season has a cancelled event.
   function csEvents(T, y, g, dn) {
     var runs = colRuns(T, y, g), L = [], free = T.events.slice();
+    // the event tabs with places for a year of this season that no index row's Tab names: some row's, with its Tab cell blank
+    function unnamed(own, yr) {
+      return Object.keys(D().events).filter(function (t) {
+        return LowerTour.isIntlTab(t) !== own && placesIn(t, yr, g) && csSeasonOf(t, yr, g) === +y && !csIndexRows(g).some(function (r) { return r.tab === t && +r.year === +yr; });
+      });
+    }
     function add(r, own, won) {
-      var off = won && winnerStatus(r.winner) === 'cancelled', placed = !!r.tab && placesIn(r.tab, r.year, g);
+      var off = won && winnerStatus(r.winner) === 'cancelled', placed = r.tab ? placesIn(r.tab, r.year, g)
+        : unnamed(own, r.year).some(function (t) { return isNoTabRowOf(r, t, r.year); });
       L.push({ tab: r.tab || '', name: r.name, loc: r.loc || '', year: +r.year, end: r.end || '', col: null, own: own, won: won && !off, off: off, run: !off && (won || placed), placed: placed, no: csSeasonNo(y, r.name, g) });
     }
     function give(e, k) { e.col = k; free.splice(free.indexOf(k), 1); if (dn.indexOf(k) !== -1) { e.placed = true; if (!e.off) e.run = true; } }
@@ -12769,12 +12826,52 @@ window.Sx = (function () {
     // each event's column: by the places in it, then by its heading, then the Challenger's own by what is left over
     // (a cancelled event's last: one entered again for a later date has the column)
     var byCol = L.filter(function (e) { return !e.off; }).concat(L.filter(function (e) { return e.off; }));
-    byCol.forEach(function (e) { var k = free.filter(function (c) { return runs[c] && runs[c].tab === e.tab && runs[c].year === e.year; })[0]; if (k) give(e, k); });
-    byCol.forEach(function (e) { var k = e.col ? null : free.filter(function (c) { return !runs[c] && fits(c, e); })[0]; if (k) give(e, k); });
+    byCol.forEach(function (e) { var k = free.filter(function (c) { return runs[c] && runs[c].year === e.year && LowerTour.isQsCol(c) !== e.own && (runs[c].tab === e.tab || isNoTabRowOf(e, runs[c].tab, runs[c].year)); })[0]; if (k) give(e, k); });
+    [true, false].forEach(function (tab) { byCol.forEach(function (e) { var k = e.col || !!e.tab !== tab ? null : free.filter(function (c) { return !runs[c] && fits(c, e); })[0]; if (k) give(e, k); }); });
+    // An event with its Tab blank, and a column whose places are at a tab no row names: by where each stands. a before b, in
+    // the index: by their End Dates, else by the order of the season's own events; null where it does not say.
+    function first(a, b) { return a.end && b.end && a.end !== b.end ? a.end < b.end : a.own && b.own && (a.won || a.off) && (b.won || b.off) ? L.indexOf(a) < L.indexOf(b) : null; }
+    function bare(own) { return byCol.filter(function (e) { return !e.tab && !e.col && e.own === own; }).sort(function (a, b) { return first(a, b) === true ? -1 : first(b, a) === true ? 1 : 0; }); }
+    // (a column with no places yet too: a Challenger event's unless the tab is headed for more rankings than the index lists
+    // events, as it is then some event not listed; a QS 6000's where its ranking is in)
+    var most = Math.max.apply(null, [0].concat((T.prog_keys || []).map(function (k) { return /^E\d+$/.test(k) ? +k.slice(1) : 0; }))), listed = L.filter(function (e) { return e.own; }).length;
+    function empty(k) { return dn.indexOf(k) === -1; }
+    function known(own) {
+      return free.filter(function (k) {
+        if (LowerTour.isQsCol(k) === own) return false;
+        if (empty(k)) return own ? most <= listed : T.athletes.some(function (a) { return a.progression && a.progression[k] != null; });
+        return !runs[k] || (!runs[k].before && unnamed(own, runs[k].year).indexOf(runs[k].tab) !== -1);
+      });
+    }
+    function could(e, k) {                       // the year and the place in the season are the event's
+      var i = T.events.indexOf(k), yr = /\s'?(\d\d)$/.exec(k);
+      return (runs[k] ? runs[k].year === e.year : !yr || +yr[1] === e.year % 100) && (!e.off || empty(k))
+        && L.every(function (m) { var o = m.col ? first(m, e) : null; return o === null || o === (T.events.indexOf(m.col) < i); });
+    }
+    [true, false].forEach(function (own) {
+      for (var hit = true; hit;) {
+        hit = known(own).some(function (k) {
+          var ok = bare(own).filter(function (e) { return could(e, k); });
+          if (ok.length === 1) give(ok[0], k);
+          return ok.length === 1;
+        });
+      }
+      // still more than one it could be: the earliest, one with a result first where the column has places
+      known(own).forEach(function (k) { var ok = bare(own).filter(function (e) { return could(e, k); }), e = (!empty(k) && ok.filter(function (x) { return x.won || x.placed; })[0]) || ok[0]; if (e) give(e, k); });
+      // places at such a tab and no column yet: run, the earliest first
+      var es = bare(own).filter(function (e) { return !e.placed && !e.off; });
+      es.forEach(function (e) {
+        var n = es.filter(function (x) { return x.year === e.year; }), ts = unnamed(own, e.year).filter(function (t) {
+          return !L.some(function (x) { return !x.tab && !x.col && isNoTabRowOf(x, t, x.year); }) && !Object.keys(runs).some(function (k) { return runs[k].tab === t && runs[k].year === e.year; }); });
+        if (n.indexOf(e) < ts.length) { e.placed = true; e.run = true; }
+      });
+    });
     function rest(won) { return L.filter(function (e) { return e.own && !e.col && !e.off && e.won === won && (won || !e.run); }).sort(function (a, b) { return won ? 0 : (a.end || a.year + '-99') < (b.end || b.year + '-99') ? -1 : 1; }); }
     function cols(placed) { return free.filter(function (k) { return !LowerTour.isQsCol(k) && (dn.indexOf(k) !== -1) === placed; }); }
     pair(rest(true), cols(true)); pair(rest(false), cols(false));
-    free.slice().forEach(function (k) { L.push({ tab: '', name: k, loc: '', year: null, end: '', col: k, own: !LowerTour.isQsCol(k), won: false, off: false, run: dn.indexOf(k) !== -1, placed: dn.indexOf(k) !== -1, no: 0 }); });
+    // (one of the season before's, counted in this one as 2021's SYD is, has its result there: decided, and first in the season)
+    var was = function (k) { var c = runs[k]; return !!c && c.before && (D().event_results[g] || []).some(function (r) { return r.tab === c.tab && +r.year === c.year && !!r.winner && winnerStatus(r.winner) !== 'pending'; }); };
+    free.slice().sort(function (a, b) { return was(b) - was(a); }).forEach(function (k) { L[was(k) ? 'unshift' : 'push']({ tab: '', name: k, loc: '', year: null, end: '', col: k, own: !LowerTour.isQsCol(k), won: was(k), off: false, run: dn.indexOf(k) !== -1, placed: dn.indexOf(k) !== -1, no: 0 }); });
     return L;
   }
   // A Challenger season: what is run, what is still to run, and what its ranks count. It is complete, and has a champion, only
@@ -12797,7 +12894,32 @@ window.Sx = (function () {
     var keys = T.prog_keys || [], late = [], noRes = [], after = null, end = -1, nOwn = 0, num = null;
     var ranks = function (k) { return T.athletes.some(function (a) { return a.progression && a.progression[k] != null; }); };
     if (keys.length) {
-      var last = keys.filter(function (k) { return k !== 'PS' && ranks(k); }).pop();
+      var last = keys.filter(function (k) { return k !== 'PS' && ranks(k); }).pop(), top = null, miss = false;
+      // Each QS 6000's ranking column: its places' column's name; with no such column yet, the one whose heading names it, or
+      // the only one left for the only one left. Ranks under a heading no event answers to: one was run, its result to come.
+      var qsKeys = keys.filter(function (k) { return LowerTour.isQsCol(k) && !L.some(function (e) { return e.col === k; }); });
+      L.forEach(function (e) { e.rk = !e.own && e.col ? e.col : null; });
+      var noCol = function () { return L.filter(function (e) { return !e.own && !e.rk && !e.off; }); };
+      var claim = function (e, k) { e.rk = k; qsKeys.splice(qsKeys.indexOf(k), 1); };
+      [true, false].forEach(function (tab) { noCol().forEach(function (e) { var k = !!e.tab === tab && qsKeys.filter(function (c) { return fits(c, e); })[0]; if (k) claim(e, k); }); });
+      if (qsKeys.length === 1 && noCol().length === 1 && !noCol()[0].tab) claim(noCol()[0], qsKeys[0]);
+      var lastQs = null;
+      if (last && LowerTour.isQsCol(last)) {
+        lastQs = L.filter(function (e) { return e.rk === last; })[0];
+        if (!lastQs) L.push(lastQs = { tab: '', name: last, loc: '', year: null, end: '', col: null, rk: last, own: false, won: false, off: false, run: true, placed: false, no: 0 });
+        if (!lastQs.off) lastQs.run = true;
+      }
+      // An event with no column on the season tab yet: is a run before b? By their End Dates and by the order of their ranking
+      // columns, whichever the Sheet has. Both must say so, and with neither it is not taken to be.
+      var no = function (e) { return num ? num(e) : all.indexOf(e) + 1; }, head = function (e) { return e.own ? keys.indexOf('E' + no(e)) : e.rk ? keys.indexOf(e.rk) : -1; };
+      var before = function (a, b) {
+        var says = [];
+        if (a.end && b.end) says.push(a.end < b.end);
+        if (head(a) !== -1 && head(b) !== -1) says.push(head(a) < head(b));
+        return says.length > 0 && says.every(Boolean);
+      };
+      // is an event run before the QS 6000 whose ranks are the last? By their places' columns, where both have one
+      var ahead = function (e) { return e.col && lastQs.col ? at(e) < at(lastQs) : before(e, lastQs); };
       if (off.length) {
         // With a cancelled event the ranking columns can be read two ways. An event's is E and its No. in the Events index
         // (with none there, its place in the season), the cancelled one's left out: that is the rule. They are numbered by
@@ -12810,30 +12932,45 @@ window.Sx = (function () {
         num = byRun ? function (e) { return ran.indexOf(e) + 1; } : byNo;
         if (last && !LowerTour.isQsCol(last)) nOwn = +last.slice(1);
         else if (last) {
-          // ranks after a QS 6000 count an own event whose ranking column is headed before that one's and its places' column too
+          // ranks after a QS 6000 count an own event whose ranking column, where it has one, is headed before that one's and its places' column too
           nos.forEach(function (k) { if (ranks(k)) nOwn = Math.max(nOwn, +k.slice(1)); });
-          ran.forEach(function (e) { var i = keys.indexOf('E' + num(e)); if (i !== -1 && i < keys.indexOf(last) && e.col && at(e) < T.events.indexOf(last)) nOwn = Math.max(nOwn, num(e)); });
+          ran.forEach(function (e) { var i = keys.indexOf('E' + num(e)); if ((i === -1 || i < keys.indexOf(last)) && ahead(e)) nOwn = Math.max(nOwn, num(e)); });
         }
         if (last && !LowerTour.isQsCol(last)) noRes = all.filter(function (e) { return !e.run && !e.off && num(e) <= nOwn && num(e) > need; });
         noRes.forEach(function (e) { e.run = true; ran.push(e); });
-        var inR = ran.filter(function (e) { return num(e) <= nOwn; }), top = inR.filter(function (e) { return num(e) === nOwn; })[0];
+        var inR = ran.filter(function (e) { return num(e) <= nOwn; }); top = inR.filter(function (e) { return num(e) === nOwn; })[0];
         end = last && LowerTour.isQsCol(last) ? T.events.indexOf(last) : top && !top.col ? T.events.length : Math.max.apply(null, [-1].concat(inR.map(at)));
-        var lastIn = inR.slice().sort(function (a, b) { return num(b) - num(a); })[0];
+        top = top || inR.slice().sort(function (a, b) { return num(b) - num(a); })[0];
       } else if (last && !LowerTour.isQsCol(last)) {
         nOwn = +last.slice(1); end = nOwn > ownCols.length ? T.events.length : T.events.indexOf(ownCols[nOwn - 1]);
         // ranks numbered past every event that is in: the next one was run, and its result is still to come
         var most = Math.max.apply(null, [ran.length].concat(ran.map(function (e) { return Math.max(ownCols.indexOf(e.col), all.indexOf(e)) + 1; })));
         noRes = L.filter(function (e) { return e.own && !e.run && (e.end || e.col); }).sort(function (a, b) { return (a.col ? at(a) : 99) - (b.col ? at(b) : 99) || ((a.end || a.year + '-99') < (b.end || b.year + '-99') ? -1 : 1); }).slice(0, Math.max(0, nOwn - most));
         noRes.forEach(function (e) { e.run = true; ran.push(e); });
-      } else if (last) { end = T.events.indexOf(last); nOwn = T.events.slice(0, end + 1).filter(function (k) { return ownCols.indexOf(k) !== -1; }).length; }
-      var upTo = ((off.length ? lastIn : ran[nOwn - 1]) || {}).end || '';
+        // an event with no column yet: the columns are one short, so the ranking's event is told by its place in the season
+        miss = all.some(function (e) { return !e.col && !e.off; }); top = all[Math.min(nOwn, all.length) - 1];
+        if (miss) end = top && top.col ? at(top) : T.events.length;
+      } else if (last) {
+        end = T.events.indexOf(last); miss = !lastQs.col || ran.some(function (e) { return !e.col; });
+        // (with a column missing: it is in the ranks also where its own ranking column, or that of an event after it, holds some)
+        var upTo = all.reduce(function (m, e, i) { return ranks('E' + (i + 1)) ? i : m; }, -1);
+        var inQ = function (e) { return (!(e.col && lastQs.col) && all.indexOf(e) <= upTo) || ahead(e); };
+        nOwn = miss ? Math.max.apply(null, [0].concat(ran.filter(inQ).map(no))) : T.events.slice(0, end + 1).filter(function (k) { return ownCols.indexOf(k) !== -1; }).length;
+        top = miss ? all[nOwn - 1] : ran[nOwn - 1];
+      }
       // with every event run, an event's number is its place in the season, whichever columns the tab has yet
       var past = function (e) { return !num && e.own && ran.length === all.length && !LowerTour.isQsCol(last || '') && all.indexOf(e) >= nOwn; };
-      // by its column; with none, a Challenger event by its number and a QS 6000 by its date against the last Challenger event ranked
-      late = L.filter(function (e) { return e.run && noRes.indexOf(e) === -1 && (num && e.own ? num(e) > nOwn : past(e) || (e.col ? at(e) > end : e.own ? ran.indexOf(e) >= nOwn : !(e.end && upTo && e.end <= upTo))); });
+      var lateOwn = function (e) { return num ? num(e) > nOwn : lastQs && miss ? !inQ(e) : past(e) || (e.col && !miss ? at(e) > end : ran.indexOf(e) >= nOwn); };
+      // a QS 6000 by its column; where it or the last Challenger event ranked has none, by which of them was run first
+      var lateQs = function (e) {
+        if (e === lastQs) return false;
+        if (lastQs ? e.col && lastQs.col : !top || (e.col && top.col)) return at(e) > end || !e.col;
+        return !(e.col && ran.some(function (o) { return o.col && at(o) > at(e) && !lateOwn(o); })) && !(lastQs && before(e, lastQs)) && !(top && before(e, top));
+      };
+      late = L.filter(function (e) { return e.run && noRes.indexOf(e) === -1 && (e.own ? lateOwn(e) : lateQs(e)); });
       var counted = L.filter(function (e) { return e.run && late.indexOf(e) === -1; });
       if (last) after = { no: nOwn, own: counted.filter(function (e) { return e.own; }).length, qs: counted.filter(function (e) { return !e.own; }).length,
-        last: LowerTour.isQsCol(last) ? nm(L.filter(function (e) { return e.col === last; })[0] || { name: last }) : '' };
+        last: LowerTour.isQsCol(last) ? nm(lastQs) : '' };
     }
     // places in and no winner in the index: run, and its result still to come (a column alone, in a season with no ranking
     // columns, is no such event: 2021's SYD)
@@ -13213,7 +13350,7 @@ window.Wx = (function () {
     var o = {};
     Object.keys(by || {}).forEach(function (y) { (by[y] || []).forEach(function (e, i) { o[e.n] = e.o != null ? e.o : i + 1; }); });
     return (d.event_results[g] || []).filter(function (r) { return +r.year >= from && !NOT_WINS[r.tab] && !/^QS/i.test(r.tier || ''); })
-      .map(function (r, i) { return { year: +r.year, s: d === (typeof CS_DATA !== 'undefined' && CS_DATA) ? csSeasonOf(r.tab, r.year, g) : +r.year, name: r.name, tab: r.tab || '', loc: r.location || '', end: r.end || '', o: o[r.name] != null ? o[r.name] : 900 + i, ph: phKind(r.winner), w: r.winner && !phKind(r.winner) ? r.winner : '' }; })
+      .map(function (r, i) { return { year: +r.year, s: d === (typeof CS_DATA !== 'undefined' && CS_DATA) ? csRowSeason(r, g) : +r.year, name: r.name, tab: r.tab || '', loc: r.location || '', end: r.end || '', o: o[r.name] != null ? o[r.name] : 900 + i, ph: phKind(r.winner), w: r.winner && !phKind(r.winner) ? r.winner : '' }; })
       .sort(function (a, b) { return a.year - b.year || a.o - b.o; });
   }
   function model() {
