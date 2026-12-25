@@ -31,3 +31,4 @@ const LT_EVENT_DATES = {};
 const SEASON_SCHEDULE = {"year": 2026, "women": [], "men": []};
 const CS_SEASON_SCHEDULE = {"year": 2026, "women": [{"tab": "Newcastle", "name": "2027 Bioglan Newcastle SURFEST", "loc": "Newcastle, Australia", "season": 2026, "year": 2027, "start": null, "end": "2027-03-07"}], "men": [{"tab": "Newcastle", "name": "2027 Bioglan Newcastle SURFEST", "loc": "Newcastle, Australia", "season": 2026, "year": 2027, "start": null, "end": "2027-03-07"}]};
 const LT_SEASON_SCHEDULE = {"year": 2026, "women": [], "men": []};
+const CS_SEASON = {"labels": {"2026": "2026/27", "2025": "2025/26"}, "of": {"women": {"Newcastle|2027": 2026, "Newcastle|2026": 2025, "Pipe|2026": 2025}, "men": {"Newcastle|2027": 2026, "Newcastle|2026": 2025, "Pipe|2026": 2025}}};
