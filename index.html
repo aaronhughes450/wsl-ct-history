@@ -1797,7 +1797,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261225152110"></script>
+<script src="data.js?v=20261225155630"></script>
 <script src="qspj.js?v=20261212084633" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261212090414" onerror="this.remove()"></script>
 <script src="registry.js?v=20261212090414" onerror="this.remove()"></script>
@@ -5378,6 +5378,10 @@ function qpRanksMissing(t) {
   return Math.max(0, off);
 }
 function qpMissText(n) { return n ? ' · ' + n + ' rank' + (n !== 1 ? 's' : '') + ' not in our copy' : ''; }
+// a surfer ranked on two WSL records: the other rank. A better one that does not lead (its points do not fit it:
+// build_qspj_app.leading_row) is given as the WSL prints it
+function qpAlso(o, rank) { return 'also ' + o.map(csOrdinal).join(', ') + (o[0] < rank ? ' (as the WSL prints it)' : ' under another WSL record'); }
+function qpAlsoText(x) { return x.also ? ' · ' + qpAlso(x.also, x.rank) : ''; }
 function qpRkHist() {
   if (QP_RK_HIST) return QP_RK_HIST;
   var idx = {}, H = (qpHasData() && QSPJ_DATA.rankings && QSPJ_DATA.rankings.history) || [];
@@ -5385,7 +5389,7 @@ function qpRkHist() {
     if (t.h !== 'season' && t.h !== 'regional') return;
     t.rows.forEach(function (row) {
       if (typeof row[0] !== 'number') return;
-      (idx[row[0]] || (idx[row[0]] = [])).push({ t: t.t, l: t.l, y: t.y, n: t.n, r: t.r, rank: row[1], pts: row[2], f: t.f, c: 0, a: t.a, h: t.h, ct: t.ct, miss: t.miss, i: row[0] });
+      (idx[row[0]] || (idx[row[0]] = [])).push({ t: t.t, l: t.l, y: t.y, n: t.n, r: t.r, rank: row[1], pts: row[2], f: t.f, c: 0, a: t.a, h: t.h, ct: t.ct, miss: t.miss, i: row[0], also: t.also && t.also[row[0]] });
     });
   });
   QP_RK_HIST = idx;
@@ -5401,7 +5405,7 @@ function qpSeasonRegional(names, tour, label) {
         if (x.h !== 'regional' || x.t !== tour || LowerTour.seasonLabel(x.l) !== label || seen[x.r]) return;
         seen[x.r] = 1;
         out.push({ text: qpRegionName(x.r) + ' ' + csOrdinal(x.rank), r: x.r,
-                   title: LowerTour.seasonLabel(x.l) + ' ' + qpRegionName(x.r) + ' QS ranking: ' + csOrdinal(x.rank) + (x.pts ? ', ' + x.pts.toLocaleString() + ' pts' : '') + qpMissText(x.miss)
+                   title: LowerTour.seasonLabel(x.l) + ' ' + qpRegionName(x.r) + ' QS ranking: ' + csOrdinal(x.rank) + (x.pts ? ', ' + x.pts.toLocaleString() + ' pts' : '') + qpAlsoText(x) + qpMissText(x.miss)
                      + '. A regional list kept for its ranking history: the season follows the International ranking.' });
       });
     });
@@ -5440,7 +5444,7 @@ function qpRkIndex() {
   qpRk().forEach(function (t) {
     t.rows.forEach(function (row) {
       if (typeof row[0] !== 'number') return;
-      (idx[row[0]] || (idx[row[0]] = [])).push({ t: t.t, l: t.l, y: t.y, n: t.n, r: t.r, rank: row[1], pts: row[2], f: t.f, c: t.c, a: t.a });
+      (idx[row[0]] || (idx[row[0]] = [])).push({ t: t.t, l: t.l, y: t.y, n: t.n, r: t.r, rank: row[1], pts: row[2], f: t.f, c: t.c, a: t.a, also: t.also && t.also[row[0]] });
     });
   });
   Object.keys(idx).forEach(function (k) { idx[k].sort(function (a, b) { return (b.y - a.y) || (b.n - a.n) || (b.l.length - a.l.length); }); });
@@ -5463,7 +5467,7 @@ function qpRankChips(name, tour) {
   var chips = list.map(function (x) {
     var cls = x.rank === 1 ? 'rk-1' : x.rank <= 5 ? 'rk-top5' : '';
     var title = x.l + ' ' + qpRegionName(x.r) + (x.c ? ' — current, as of ' + (x.a || '?') : ' — final') + (x.pts ? ' · ' + x.pts.toLocaleString() + ' pts' : '')
-      + (x.ct ? ' · counts Championship Tour events as well as QS events' : '') + qpMissText(x.miss);
+      + (x.ct ? ' · counts Championship Tour events as well as QS events' : '') + qpAlsoText(x) + qpMissText(x.miss);
     // an International QS season opens its ranking page
     var open = x.h === 'season' && x.r === 1 && tour === 'qs'
       ? ' role="link" tabindex="0" style="cursor:pointer" onclick="qpOpenIntl(\'' + escHtml(x.l) + '\',\'' + (Q.A[x.i] || [])[2] + '\')"' : '';
@@ -5545,9 +5549,9 @@ function qpRenderRankings() {
     if (typeof ref === 'number') {
       name = Q.A[ref][0]; nat = Q.A[ref][1];
       link = '<a href="#' + tour + '/' + ref + '" style="color:#001834;font-weight:700;text-decoration:none">' + escHtml(name) + '</a>';
-      // two WSL records of one surfer, both ranked: one row, the better rank
+      // two WSL records of one surfer, both ranked: one row, the leading rank
       var tw = t.also && t.also[ref];
-      if (tw) link += '<span class="qp-rk-also" style="font-size:0.7rem;color:#94a3b8;margin-left:6px">also ' + tw.map(csOrdinal).join(', ') + ' under another WSL record</span>';
+      if (tw) link += '<span class="qp-rk-also" style="font-size:0.7rem;color:#94a3b8;margin-left:6px">' + qpAlso(tw, row[1]) + '</span>';
     } else { name = ref[0]; nat = ref[1]; link = '<span style="font-weight:700;color:#001834">' + escHtml(name) + '</span>'; }
     var top = row[1] === 1 ? ' style="background:#fffbea"' : '';
     return '<tr' + top + '><td class="num" style="font-weight:800;color:#001834">' + row[1] + '</td><td>' + link + '</td>'
@@ -12217,6 +12221,7 @@ window.Ex = (function () {
           if (!T.years) T.years = { women: {}, men: {} };
           if (T.years[g][e.year]) return;       // its placings are in already
           L.push({ T: T, g: g, e: e });
+          (T.due || (T.due = { women: {}, men: {} }))[g][e.year] = { y: +e.year, start: e.start, end: e.end };
           if (+e.season > maxY && e.start && e.start <= now) maxY = +e.season;
           if (!T.loc && e.loc) T.loc = e.loc;
         });
@@ -12246,6 +12251,12 @@ window.Ex = (function () {
     // The words are the owner's (25 Dec 2026). Only what the Sheet's dates say: with no Start Date
     // nobody knows that the window is open, with no End Date that it still is
     return e.start && day < e.start ? 'Upcoming' : e.end && day > e.end ? 'No result yet' : e.start && e.end ? 'Event window open' : e.start ? 'No result yet' : 'Scheduled';
+  }
+  // a division with no result yet, in the words of the tags: its scheduled event of a year, or (no year given) the one its tag is
+  // about; '' where the Sheet lists none for it, and only then is there "No women's event" (owner, 26 Dec 2026: "Yes, say it's upcoming")
+  function dueTxt(T, g, y) {
+    var e = y ? T.due && T.due[g][y] : T.sched && T.sched[g];
+    return e ? (y ? '' : e.y + ' · ') + schedState(e) : '';
   }
   function yearsOf(T, gs) {
     var from = SecF.from(idx().maxY), o = {};
@@ -12306,7 +12317,7 @@ window.Ex = (function () {
     function th(k, label) { return '<button type="button" class="ex-th' + (st.sort === k ? ' on' : '') + '" onclick="Ex.sort(\'' + k + '\')">' + label + (st.sort === k ? (st.dir > 0 ? ' ▲' : ' ▼') : '') + '</button>'; }
     function win(T, g) {
       var l = latest(T, g);
-      if (!Object.keys(T.years[g]).length) return '<span class="ex-dim">No ' + G[g].toLowerCase() + '&#39;s event</span>';
+      if (!Object.keys(T.years[g]).length) return '<span class="ex-dim">' + (dueTxt(T, g) || 'No ' + G[g].toLowerCase() + '&#39;s event') + '</span>';
       return l ? '<span class="ex-dim">' + l.y + '</span> ' + who(l.w) : '<span class="ex-dim">No winner recorded</span>';
     }
     var body = rows.map(function (r) {
@@ -12404,7 +12415,7 @@ window.Ex = (function () {
     if (!ys.length) return '<div class="ex-empty">No editions in this era.</div>';
     function cells(g, y, sep) {
       var r = T.rows[g][y], c = sep ? ' class="sep"' : '';
-      if (!T.years[g][y]) return '<td' + c + ' colspan="3"><span class="ex-dim">No ' + G[g].toLowerCase() + '&#39;s event</span></td>';
+      if (!T.years[g][y]) return '<td' + c + ' colspan="3"><span class="ex-dim">' + (dueTxt(T, g, y) || 'No ' + G[g].toLowerCase() + '&#39;s event') + '</span></td>';
       var w = winnerOf(T, g, y), a = w && !isPh(w) ? age(w, T.tab, g, y) : null, ru = placed(T.tab, g, y, 2), f = finalOf(T.tab, g, y);
       var name = r ? '<a class="ex-subl" href="' + evHref(T.tab, y, g) + '">' + esc(r.name) + '</a>' : '<a class="ex-subl" href="' + evHref(T.tab, y, g) + '">Placings</a>';
       var wtxt = !w ? '<span class="ex-dim">Winner not recorded</span>' : isPh(w) ? '<span class="ex-dim">' + esc(w) + '</span>' : who(w) + (a ? ' <span class="ex-dim">' + a.years + '</span>' : '');
@@ -12601,7 +12612,7 @@ window.Ex = (function () {
     var lat = ['women', 'men'].map(function (g) { var l = latest(T, g); return l ? '<a class="ex-pill" href="#athletes/' + encodeURIComponent(l.w) + '"><span>' + l.y + ' ' + G[g] + '</span><span>' + esc(l.w) + '</span></a>' : ''; }).join('');
     var TABS = [['honour', 'Roll of honour'], ['records', 'Records'], ['surfers', 'Surfers'], ['editions', 'Editions'], ['nations', 'Nations']];
     var body = { honour: honourHtml, records: recordsHtml, surfers: surfersHtml, editions: editionsHtml, nations: nationsHtml }[st.sub](T, gs);
-    var missing = gs.length === 1 && !yearsOf(T, gs).length ? '<div class="ex-note">No ' + G[gs[0]].toLowerCase() + '&#39;s event has been held here' + (SecF.era !== 'all' ? ' in this era' : '') + '.</div>' : '';
+    var missing = gs.length === 1 && !yearsOf(T, gs).length ? '<div class="ex-note">No ' + G[gs[0]].toLowerCase() + '&#39;s event has been held here' + (SecF.era !== 'all' ? ' in this era' : dueTxt(T, gs[0]) ? ' yet' : '') + '.' + (dueTxt(T, gs[0]) ? ' ' + dueTxt(T, gs[0]) + '.' : '') + '</div>' : '';
     return SecF.html('Ex.refresh', true)
       + '<nav class="ex-crumb" aria-label="Breadcrumb"><a href="#events" style="font-weight:600">Events</a><span aria-hidden="true">/</span><span>' + esc(tab) + '</span></nav>'
       + '<header class="ex-head"><div class="ex-eyebrow">' + TOUR[tour()] + (T.loc ? ' · ' + esc(T.loc) : '') + '</div><h1 class="ex-h1">' + esc(tab) + '</h1><div class="ex-sub">' + sub + '</div>'
