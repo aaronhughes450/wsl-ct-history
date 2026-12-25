@@ -1797,7 +1797,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261225025543"></script>
+<script src="data.js?v=20261225053927"></script>
 <script src="qspj.js?v=20261212084633" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261212090414" onerror="this.remove()"></script>
 <script src="registry.js?v=20261212090414" onerror="this.remove()"></script>
@@ -5356,13 +5356,28 @@ function qpRegionName(r) {
   return (R.regions || {})[String(r)] || (R.history_regions || {})[String(r)] || ('Region ' + r);
 }
 // The held ranking history of the seasons before 2021 (QSPJ_DATA.rankings.history,
-// build_qspj_app.py --history-rankings; absent until the owner releases it, and
-// then nothing here changes). Each table's h says what it may do: 'season' (the
+// build_qspj_app.py --history-rankings: released by the owner on 25 Dec 2026; a file
+// without it draws as before). Each table's h says what it may do: 'season' (the
 // International QS list; the regional Pro Junior and LQS lists) shows on the
 // rankings strip; 'regional' (the regional QS lists of 2015-2020, ranking history
 // only, owner 14 Dec 2026) shows in the season heading. Never a current season,
 // never a Rankings page, never a "Best this season" tile.
 var QP_RK_HIST = null;
+// the build publishes those tables only to an interface holding this line (build_qspj_app.shell_ready)
+var QP_RELEASED_RANKINGS = 1;
+// how many ranks a list skips: surfers the WSL ranked who are not in our copy (build_qspj_app.ranks_missing)
+function qpRanksMissing(t) {
+  if (t.miss != null) return t.miss;
+  var R = t.rows, off = 0, i = 0;
+  while (i < R.length) {
+    var j = i;
+    while (j < R.length && R[j][1] === R[i][1]) j++;
+    off = R[i][1] - i - 1;
+    i = j;
+  }
+  return Math.max(0, off);
+}
+function qpMissText(n) { return n ? ' · ' + n + ' rank' + (n !== 1 ? 's' : '') + ' not in our copy' : ''; }
 function qpRkHist() {
   if (QP_RK_HIST) return QP_RK_HIST;
   var idx = {}, H = (qpHasData() && QSPJ_DATA.rankings && QSPJ_DATA.rankings.history) || [];
@@ -5370,7 +5385,7 @@ function qpRkHist() {
     if (t.h !== 'season' && t.h !== 'regional') return;
     t.rows.forEach(function (row) {
       if (typeof row[0] !== 'number') return;
-      (idx[row[0]] || (idx[row[0]] = [])).push({ t: t.t, l: t.l, y: t.y, n: t.n, r: t.r, rank: row[1], pts: row[2], f: t.f, c: 0, a: t.a, h: t.h, i: row[0] });
+      (idx[row[0]] || (idx[row[0]] = [])).push({ t: t.t, l: t.l, y: t.y, n: t.n, r: t.r, rank: row[1], pts: row[2], f: t.f, c: 0, a: t.a, h: t.h, ct: t.ct, miss: t.miss, i: row[0] });
     });
   });
   QP_RK_HIST = idx;
@@ -5386,7 +5401,7 @@ function qpSeasonRegional(names, tour, label) {
         if (x.h !== 'regional' || x.t !== tour || LowerTour.seasonLabel(x.l) !== label || seen[x.r]) return;
         seen[x.r] = 1;
         out.push({ text: qpRegionName(x.r) + ' ' + csOrdinal(x.rank), r: x.r,
-                   title: LowerTour.seasonLabel(x.l) + ' ' + qpRegionName(x.r) + ' QS ranking: ' + csOrdinal(x.rank) + (x.pts ? ', ' + x.pts.toLocaleString() + ' pts' : '')
+                   title: LowerTour.seasonLabel(x.l) + ' ' + qpRegionName(x.r) + ' QS ranking: ' + csOrdinal(x.rank) + (x.pts ? ', ' + x.pts.toLocaleString() + ' pts' : '') + qpMissText(x.miss)
                      + '. A regional list kept for its ranking history: the season follows the International ranking.' });
       });
     });
@@ -5447,14 +5462,15 @@ function qpRankChips(name, tour) {
   list.sort(function (a, b) { return (b.y - a.y) || (b.n - a.n) || (b.l.length - a.l.length); });
   var chips = list.map(function (x) {
     var cls = x.rank === 1 ? 'rk-1' : x.rank <= 5 ? 'rk-top5' : '';
-    var title = x.l + ' ' + qpRegionName(x.r) + (x.c ? ' — current, as of ' + (x.a || '?') : ' — final') + (x.pts ? ' · ' + x.pts.toLocaleString() + ' pts' : '');
+    var title = x.l + ' ' + qpRegionName(x.r) + (x.c ? ' — current, as of ' + (x.a || '?') : ' — final') + (x.pts ? ' · ' + x.pts.toLocaleString() + ' pts' : '')
+      + (x.ct ? ' · counts Championship Tour events as well as QS events' : '') + qpMissText(x.miss);
     // an International QS season opens its ranking page
     var open = x.h === 'season' && x.r === 1 && tour === 'qs'
       ? ' role="link" tabindex="0" style="cursor:pointer" onclick="qpOpenIntl(\'' + escHtml(x.l) + '\',\'' + (Q.A[x.i] || [])[2] + '\')"' : '';
     return '<div class="ranking-chip ' + cls + '" title="' + escHtml(title + (open ? ' — open the ranking' : '')) + '"' + (x.c ? ' style="border-style:dashed"' : '') + open + '>'
       + '<span class="yr">' + escHtml(qpShortLabel(x.l)) + (x.c ? ' · now' : '') + '</span>'
       + '<span class="rk">' + x.rank + '</span>'
-      + '<span class="yr" style="font-size:0.5rem;letter-spacing:0.04em">' + escHtml(qpRegionName(x.r)) + '</span></div>';
+      + '<span class="yr" style="font-size:0.5rem;letter-spacing:0.04em">' + escHtml(qpRegionName(x.r) + (x.ct ? ' (CT + QS)' : '')) + '</span></div>';
   }).join('');
   // the regional QS lists before 2021 are named in the season headings; one
   // for a season with no results here (no heading) is named under the strip
@@ -5474,8 +5490,22 @@ function qpRankChips(name, tour) {
     rg.sort(function (a, b) { return (b.y - a.y) || (a.r - b.r); });
   }
   if (!list.length && !rg.length) return '';
+  // the lists of 2020 the build leaves out as incomplete (rankings.history_cut, each with the surfers
+  // on it): said for a surfer who is on one and has no 2020 box. The Pro Junior ones by region (Europe's
+  // season was held, and is shown); the QS had one International ranking
+  var cutHere = {};
+  ((QSPJ_DATA.rankings || {}).history_cut || []).forEach(function (c) {
+    if (c[0] !== tour || list.some(function (x) { return x.l === c[3]; })) return;
+    if ((Q.nameIdx[name] || []).some(function (i) { return (c[4] || []).indexOf(i) !== -1; })) (cutHere[c[3]] || (cutHere[c[3]] = {}))[c[2]] = 1;
+  });
+  var cutNote = Object.keys(cutHere).sort().map(function (l) {
+    var rs = Object.keys(cutHere[l]);
+    return tour === 'qs' ? 'The ' + l + ' QS season stopped in March: its rankings are not shown.'
+      : 'The ' + l + ' Pro Junior season in ' + rs.map(qpRegionName).join(' and ') + ' stopped in March: its ranking' + (rs.length > 1 ? 's are' : ' is') + ' not shown.';
+  }).join(' ');
   // the strip is "Regional Rankings" unless it holds an International season
   return '<div><div class="section-title" style="margin-top:0">' + (intl || rg.length ? 'Rankings' : 'Regional Rankings') + '</div><div class="rankings-row">' + chips + '</div>'
+    + (cutNote ? '<div class="qp-rk-cut" style="font-size:0.66rem;color:#94a3b8;margin-top:4px">' + cutNote + '</div>' : '')
     + (intl || rg.length ? '<div class="qp-rk-note" style="font-size:0.66rem;color:#94a3b8;margin-top:4px">Before 2021 the QS had one International ranking; its regional lists are named in the season headings'
       + (rg.length ? '<span class="qp-rg-more">. Regional lists of seasons with no results here: ' + rg.map(function (x) { return escHtml(x.text); }).join(' · ') + '</span>' : '') + '.</div>' : '') + '</div>';
 }
@@ -5507,7 +5537,7 @@ function qpRenderRankings() {
   var t = seasons.filter(function (x) { return x.l === qpRkLabel; })[0];
   if (!t) { tb.innerHTML = '<tr><td colspan="4" class="no-data">No rankings for this region</td></tr>'; return; }
   document.getElementById('qp-rk-status').textContent = (t.f ? 'Final rankings' : 'Current rankings') + (t.a ? ' — as of ' + t.a : '') + ' · ' + t.rows.length + ' surfers'
-    + (t.h ? ' · the single QS ranking before 2021' : '') + qpRankNote(t);
+    + (t.h ? ' · the single QS ranking before 2021' : '') + qpMissText(qpRanksMissing(t)) + qpRankNote(t);
   document.getElementById('qp-rk-link').innerHTML = '<a href="' + t.u + '" target="_blank" rel="noopener" style="color:#001834;font-weight:800;letter-spacing:0.12em;text-transform:uppercase">View on WSL ↗</a>';
   var Q = qpIndex();
   tb.innerHTML = t.rows.map(function (row) {
@@ -5515,6 +5545,9 @@ function qpRenderRankings() {
     if (typeof ref === 'number') {
       name = Q.A[ref][0]; nat = Q.A[ref][1];
       link = '<a href="#' + tour + '/' + ref + '" style="color:#001834;font-weight:700;text-decoration:none">' + escHtml(name) + '</a>';
+      // two WSL records of one surfer, both ranked: one row, the better rank
+      var tw = t.also && t.also[ref];
+      if (tw) link += '<span class="qp-rk-also" style="font-size:0.7rem;color:#94a3b8;margin-left:6px">also ' + tw.map(csOrdinal).join(', ') + ' under another WSL record</span>';
     } else { name = ref[0]; nat = ref[1]; link = '<span style="font-weight:700;color:#001834">' + escHtml(name) + '</span>'; }
     var top = row[1] === 1 ? ' style="background:#fffbea"' : '';
     return '<tr' + top + '><td class="num" style="font-weight:800;color:#001834">' + row[1] + '</td><td>' + link + '</td>'
