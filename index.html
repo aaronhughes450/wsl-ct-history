@@ -830,6 +830,8 @@
   .pf-note.top { margin: 0 0 10px; }
   .pf-empty { color: var(--pf-dim); font-size: 0.85rem; padding: 6px 0; }
   .pf-scroll { overflow-x: auto; }
+  .list-scroll { max-height: 560px; overflow-y: auto; }   /* at its top or end a swipe goes on to the page */
+  .list-scroll thead th { position: sticky; top: 0; background: #fff; z-index: 2; }
   .pf-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
   .pf-table th { font-size: 0.6rem; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--pf-dim); padding: 8px 6px; text-align: left; border-bottom: 1px solid #e2e8f0; white-space: nowrap; }
   .pf-table td { padding: 8px 6px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
@@ -1795,7 +1797,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261224174805"></script>
+<script src="data.js?v=20261224184031"></script>
 <script src="qspj.js?v=20261212084633" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261212090414" onerror="this.remove()"></script>
 <script src="registry.js?v=20261212090414" onerror="this.remove()"></script>
@@ -9556,7 +9558,6 @@ if ('serviceWorker' in navigator) {
   .ht-rec-bar select { padding: 5px 8px; border: 1px solid var(--border); border-radius: 4px; font-family: inherit; font-size: 0.78rem; background: #fff; color: var(--navy); }
   .ht-rec-ev { color: var(--text-dim); font-size: 0.7rem; }
   .ht-rec-empty { padding: 14px 16px; color: var(--text-dim); font-size: 0.8rem; }
-  .ht-more { background: none; border: none; color: var(--sf); font-size: 0.72rem; font-weight: 700; cursor: pointer; padding: 8px 2px; font-family: inherit; }
 </style>
 <script>
 window.Heats = (function () {
@@ -9828,17 +9829,16 @@ window.Heats = (function () {
       + (list.href ? '<div class="ht-meet"><span class="ht-meet-res ht-pos"></span><span class="ht-meet-ev">' + who(name, list.href) + '</span></div>' : '') + '</div></div>';
   }
   function oppRow(o) { return o[1].shared ? sharedHtml(o[0], o[1]) : oppHtml(o[0], o[1]); }
-  // a list of opponents, most meetings first: search box, the first twelve, "Show all"
+  // a list of opponents, most meetings first: search box, then every one of them in a scroll box
   function oppList(by) {
     var opps = Object.keys(by).map(function (i) { return [A().names[i], by[i]]; })
       .sort(function (a, b) { return b[1].length - a[1].length || a[0].localeCompare(b[0]); });
-    var SHOW = 12, id = 'ht-h2h-' + Math.random().toString(36).slice(2);
+    var id = 'ht-h2h-' + Math.random().toString(36).slice(2);
     opps.t = cur;
     opps.over = over;
     pending[id] = opps;
     opps.html = '<input class="ht-h2h-search" type="search" placeholder="Find an opponent…" oninput="Heats.filterH2H(\'' + id + '\', this.value)">'
-      + '<div id="' + id + '">' + opps.slice(0, SHOW).map(oppRow).join('') + '</div>'
-      + (opps.length > SHOW ? '<button class="ht-more" type="button" onclick="Heats.filterH2H(\'' + id + '\', \'\', true); this.remove()">Show all ' + opps.length + '</button>' : '');
+      + '<div id="' + id + '" class="list-scroll" tabindex="0">' + opps.map(oppRow).join('') + '</div>';
     return opps;
   }
   function sharedCard(name) {
@@ -9891,18 +9891,15 @@ window.Heats = (function () {
         : '') + shared;
   }
   var pending = {};
-  function filterH2H(id, q, all) {
+  function filterH2H(id, q) {
     var box = document.getElementById(id), opps = pending[id];
     if (!box || !opps) return;
     q = (q || '').trim().toLowerCase();
     var rows = opps.filter(function (o) { return !q || o[0].toLowerCase().indexOf(q) >= 0; });
-    if (!q && !all) rows = rows.slice(0, 12);
     cur = opps.t || 'ct';
     over = opps.over || null;
     try { box.innerHTML = rows.map(oppRow).join('') || '<div class="ht-note">No opponent by that name.</div>'; }
     finally { cur = 'ct'; over = null; }
-    var more = box.parentNode.querySelector('.ht-more');
-    if (more && (q || all)) more.remove();
   }
   // the same card for another tour's heats ('cs' or 'lt'); its athletes file must be loaded
   // run fn with another tour's heats in view (heatsOf, duelsOf, cardHtml then read that tour)
@@ -10015,8 +10012,8 @@ window.Heats = (function () {
       if (rec.venue !== 'all') rows = ((((R.venues || {})[rec.venue] || {})[rec.kind] || {})[g] || []).slice();
       else years.forEach(function (y) { rows = rows.concat((R[rec.kind][y] || {})[g] || []); });
       rows.sort(function (a, b) { return b[0] - a[0] || b[2] - a[2]; });
-      var cut = rows.length > 25 ? rows[24][0] : -1;
-      rows = rows.filter(function (r) { return r[0] >= cut; }).slice(0, 60);
+      var cut = rows.length > 100 ? rows[99][0] : -1;           // a hundred, and those level with the last, to 150
+      rows = rows.filter(function (r) { return r[0] >= cut; }).slice(0, 150);
       return { head: ['', rec.kind === 'totals' ? 'Total' : 'Wave', 'Surfer'], rows: rows.map(function (r, i) {
         return ['<td class="num">' + (i + 1) + '</td>', '<td class="wins-num">' + fmt(r[0]) + '</td>', '<td>' + who(r[1]) + ev(r) + '</td>']; }) };
     }
@@ -10038,7 +10035,7 @@ window.Heats = (function () {
     else if (rec.kind === 'ex') { val = function (a) { return a[5]; }; show = function (a) { return a[5]; }; note = function (a) { return 'of ' + a[4] + ' waves scored'; }; }
     else { val = function (a) { return a[6]; }; show = function (a) { return a[6]; }; note = function () { return ''; }; }
     list = list.filter(function (a) { return a[1] >= need && val(a) > 0; })
-      .sort(function (a, b) { return val(b) - val(a) || a[1] - b[1] || a[0].localeCompare(b[0]); }).slice(0, 25);
+      .sort(function (a, b) { return val(b) - val(a) || a[1] - b[1] || a[0].localeCompare(b[0]); }).slice(0, 100);
     return { head: ['', REC_KINDS.filter(function (k) { return k[0] === rec.kind; })[0][1].replace(/^(Most|Best|Highest) /, ''), 'Surfer'],
              note: need ? 'Surfers with at least ' + need + ' heats.' : '',
              rows: list.map(function (a, i) {
@@ -10051,7 +10048,7 @@ window.Heats = (function () {
       + '</th><th>Surfer</th></tr></thead><tbody>' + t.rows.map(function (r) { return '<tr>' + r.join('') + '</tr>'; }).join('') + '</tbody></table>'
       : '<div class="ht-rec-empty">Nothing recorded for this choice.</div>';
     return '<div class="winners-board"><div class="winners-board-header"><span class="winners-board-title">' + label + '</span>'
-      + '<span class="winners-board-sub">' + (rec.year === 'all' ? span() : rec.year) + '</span></div><div class="winners-scroll">' + body + '</div></div>';
+      + '<span class="winners-board-sub">' + (rec.year === 'all' ? span() : rec.year) + '</span></div><div class="winners-scroll" tabindex="0">' + body + '</div></div>';
   }
   function recDraw() {
     var box = document.getElementById('heat-records');
@@ -11476,8 +11473,7 @@ window.Prof = (function () {
     }
     html += boxes(bl);
     if (QPT[sc]) html += qpResultsCard(ctx, sc, E);
-    else html += card('Results, newest first', tiles(E.slice(0, 18), { top: function (e) { return e.year + (e.wsg ? ' · WSG' : '') + (e.div ? ' · ' + e.div : ''); }, sub: function (e) { return e.venue; } })
-      + (E.length > 18 ? '<div class="pf-note">The latest 18 of ' + E.length + ' results. <button type="button" class="pf-linkbtn" onclick="Prof.go(' + q(ctx.uid) + ',' + q(sc) + ',\'Events\')">Every event →</button></div>' : ''));
+    else html += card('Results, newest first · ' + E.length, '<div class="list-scroll" tabindex="0">' + tiles(E, { top: function (e) { return e.year + (e.wsg ? ' · WSG' : '') + (e.div ? ' · ' + e.div : ''); }, sub: function (e) { return e.venue; } }) + '</div>');
     if (st.wins.length && QPT[sc]) html += card('Wins (' + st.wins.length + ')', winsList(ctx, sc, st.wins));
     return html;
   }
@@ -11778,11 +11774,11 @@ window.Prof = (function () {
       out += card('Who has won here · ' + esc(LONG[s]) + ' (' + (g === 'men' ? 'men' : 'women') + ')',
         (counts[most] > 1 ? '<div class="pf-note top">Most wins: <b>' + esc(most) + '</b>, ' + counts[most] + ' · ' + rows.length + ' events in the archive, ' + esc(span(rows.map(function (r) { return r[0]; }))) + '</div>'
                           : '<div class="pf-note top">' + rows.length + ' events in the archive, ' + esc(span(rows.map(function (r) { return r[0]; }))) + '</div>')
-        + '<div class="pf-scroll"><table class="pf-table"><thead><tr><th>Year</th><th>Winner</th><th>Event</th><th>' + esc(reg.name.split(' ')[0]) + '</th></tr></thead><tbody>'
-        + rows.slice(0, 30).map(function (r) {
+        + '<div class="pf-scroll list-scroll" tabindex="0"><table class="pf-table"><thead><tr><th>Year</th><th>Winner</th><th>Event</th><th>' + esc(reg.name.split(' ')[0]) + '</th></tr></thead><tbody>'
+        + rows.map(function (r) {
             var me = names.some(function (n) { return r[1].indexOf(n) === 0; });
             return '<tr' + (me ? ' class="me"' : '') + '><td class="b">' + r[0] + '</td><td class="b">' + esc(r[1]) + '</td><td class="pf-sm">' + esc(r[2]) + '</td><td class="b">' + esc(mine[r[0]] || '') + '</td></tr>';
-          }).join('') + '</tbody></table></div>' + (rows.length > 30 ? '<div class="pf-note">The latest 30 shown.</div>' : ''));
+          }).join('') + '</tbody></table></div>');
     });
     return out;
   }
@@ -11930,10 +11926,10 @@ window.Prof = (function () {
     var v = (HEATS_REC.venues || {})[box.dataset.vrec], g = ctx.reg.gender === 'm' ? 'm' : 'w';
     if (!v) { box.innerHTML = '<div class="pf-empty">No heat records for this venue.</div>'; return; }
     var ev = function (r) { var e = HEATS_REC.events[r[2]]; return e ? e[0] : ''; };
-    var t = ((v.totals || {})[g] || []).slice(0, 5), w = ((v.waves || {})[g] || []).filter(function (r) { return r[0] === 10; });
-    box.innerHTML = '<table class="pf-table"><thead><tr><th>Best heat totals</th><th></th><th></th></tr></thead><tbody>' + t.map(function (r) {
+    var t = ((v.totals || {})[g] || []).slice(0, 100), w = ((v.waves || {})[g] || []).filter(function (r) { return r[0] === 10; });
+    box.innerHTML = '<div class="list-scroll" tabindex="0"><table class="pf-table"><thead><tr><th>Best heat totals</th><th></th><th></th></tr></thead><tbody>' + t.map(function (r) {
       return '<tr' + (r[1] === ctx.ctName ? ' class="me"' : '') + '><td class="b">' + f2(r[0]) + '</td><td>' + esc(r[1]) + '</td><td class="pf-sm">' + ev(r) + ' · ' + esc(r[3]) + '</td></tr>';
-    }).join('') + '</tbody></table>' + (w.length ? '<div class="pf-note">Perfect 10s here: ' + w.length + (w.length >= 60 ? '+' : '') + '.</div>' : '');
+    }).join('') + '</tbody></table></div>' + (w.length ? '<div class="pf-note">Perfect 10s here: ' + w.length + (w.length >= 300 ? '+' : '') + '.</div>' : '');
   }
 
   return { evsort: evsort, render: render, mount: mount, go: go, retab: retab, sheet: sheet, saveNote: saveNote, vkey: vkey, entries: entries, primary: primary, points: points,
@@ -11980,7 +11976,10 @@ window.Prof = (function () {
   .ex-since { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #1f5fa8; background: #d8e6f7; padding: 2px 6px; border-radius: 4px; white-space: nowrap; }
   .ex-bv { font-size: 1.6rem; font-weight: 900; font-style: italic; color: #001834; letter-spacing: -0.03em; line-height: 1.1; }
   .ex-bv.sm { font-size: 1.15rem; }
+  .ex-sched { display: inline-block; margin-left: 8px; padding: 1px 6px; border-radius: 3px; background: #fff4cc; color: #8a6400; font-size: 0.6rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; vertical-align: 2px; white-space: nowrap; }
   .ex-tag { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.08em; color: #64748b; margin-right: 6px; }
+  .ex-people.stack .ex-dim { display: block; }
+  .ex-people.stack { gap: 6px; }
   .ex-people { list-style: none; margin: 3px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 0.75rem; line-height: 1.35; color: #334155; }
   .ex-tabs { display: flex; gap: 2px; padding: 0 12px; background: #fff; border: 1px solid #e2e8f0; border-top: 1px solid #f1f5f9; border-radius: 0 0 10px 10px; overflow-x: auto; }
   .ex-tab { font-family: inherit; font-size: 0.75rem; font-weight: 700; padding: 13px 12px 11px; min-height: 46px; background: none; border: none; border-bottom: 3px solid transparent; color: #64748b; cursor: pointer; white-space: nowrap; }
@@ -12090,6 +12089,13 @@ window.Ex = (function () {
   function rec(tab) { var d = HD(); return (d.REC && d.REC.venues && d.REC.venues[tab]) || null; }
   function recYear(i) { var e = (HD().REC || {}).events || []; return e[i] ? e[i][0] : null; }
 
+  // the events still waiting on a result, of this season and any after it (generate.py SEASON_SCHEDULE)
+  function sched() {
+    var t = tour(), s = t === 'lt' ? (typeof LT_SEASON_SCHEDULE !== 'undefined' ? LT_SEASON_SCHEDULE : null)
+      : t === 'cs' ? (typeof CS_SEASON_SCHEDULE !== 'undefined' ? CS_SEASON_SCHEDULE : null)
+      : (typeof SEASON_SCHEDULE !== 'undefined' ? SEASON_SCHEDULE : null);
+    return s && s.year ? s : null;
+  }
   // every event lineage of the tour in view: its index rows and the years each division ran
   function idx() {
     var t = tour();
@@ -12097,7 +12103,7 @@ window.Ex = (function () {
     var d = D(), tabs = {}, maxY = 0;
     ['women', 'men'].forEach(function (g) {
       (d.event_results[g] || []).forEach(function (r) {
-        var y = +r.year; if (y > maxY) maxY = y;
+        var y = +r.year; if (y > maxY && r.winner && !isPh(r.winner)) maxY = y;
         if (!r.tab || !d.events[r.tab]) return;
         var T = tabs[r.tab] || (tabs[r.tab] = { tab: r.tab, rows: { women: {}, men: {} }, loc: '', locY: 0 });
         T.rows[g][y] = r;
@@ -12109,12 +12115,52 @@ window.Ex = (function () {
       T.years = { women: {}, men: {} };
       ['women', 'men'].forEach(function (g) {
         Object.keys(d.events[tab][g] || {}).forEach(function (n) { Object.keys(d.events[tab][g][n].years || {}).forEach(function (y) { T.years[g][y] = 1; }); });
+        Object.keys(T.years[g]).forEach(function (y) { if (+y > maxY) maxY = +y; });
         Object.keys(T.rows[g]).forEach(function (y) { T.years[g][y] = 1; });
       });
-      Object.keys(T.years.women).concat(Object.keys(T.years.men)).forEach(function (y) { if (+y > maxY) maxY = +y; });
     });
-    Object.keys(tabs).forEach(function (k) { var T = tabs[k]; if (T.years) T.current = !!(T.years.women[maxY] || T.years.men[maxY]); });
+    // Scheduled but not yet decided (running now or still to come): on the season's tour all the same.
+    // The season is the newest with a result, until an event of a later one reaches its Start Date
+    // (owner, 25 Dec 2026: "Stay on 2026 until 2027 starts"). e.season is the season, e.year the year
+    // the event runs, which on the Challenger Series can be the next one (2027 Newcastle).
+    var S = sched(), L = [], now = today();
+    if (S) {
+      if (!maxY) maxY = +S.year;
+      ['women', 'men'].forEach(function (g) {
+        (S[g] || []).forEach(function (e) {
+          var T = tabs[e.tab] || (tabs[e.tab] = { tab: e.tab, rows: { women: {}, men: {} }, loc: '', locY: 0, years: { women: {}, men: {} }, isNew: !d.events[e.tab] });
+          if (!T.years) T.years = { women: {}, men: {} };
+          if (T.years[g][e.year]) return;       // its placings are in already
+          L.push({ T: T, g: g, e: e });
+          if (+e.season > maxY && e.start && e.start <= now) maxY = +e.season;
+          if (!T.loc && e.loc) T.loc = e.loc;
+        });
+      });
+      // one tag to a tab and division: this season's event, else the first still to be decided
+      L.sort(function (a, b) { return (+b.e.season === maxY) - (+a.e.season === maxY) || a.e.season - b.e.season; }).forEach(function (x) {
+        var s = x.T.sched || (x.T.sched = {});
+        if (!s[x.g]) s[x.g] = { y: +x.e.year, start: x.e.start, end: x.e.end, now: +x.e.season === maxY };
+      });
+    }
+    Object.keys(tabs).forEach(function (k) { var T = tabs[k], s = T.sched || {}; if (T.years) T.current = !!(T.years.women[maxY] || T.years.men[maxY] || (s.women && s.women.now) || (s.men && s.men.now)); });
     return (cache[t] = { tabs: tabs, maxY: maxY });
+  }
+  // the undecided event of the divisions in view: {y, s}, s the words for where it is up to. The
+  // season's list shows its own only; All events a later season's too.
+  function schedOf(T, gs) {
+    var L = gs.map(function (g) { return T.sched && T.sched[g]; }).filter(function (e) { return e && (e.now || st.scope !== 'tour'); }).map(function (e) { return { y: e.y, s: schedState(e) }; });
+    // the two divisions can be up to different things: an open window says more than one that is over
+    return ['Event window open', 'No result yet', 'Upcoming', 'Scheduled'].reduce(function (hit, s) { return hit || L.filter(function (x) { return x.s === s; })[0]; }, null) || null;
+  }
+  function today() {
+    var now = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return now.getFullYear() + '-' + p(now.getMonth() + 1) + '-' + p(now.getDate());
+  }
+  function schedState(e) {
+    var day = today();
+    // The words are the owner's (25 Dec 2026). Only what the Sheet's dates say: with no Start Date
+    // nobody knows that the window is open, with no End Date that it still is
+    return e.start && day < e.start ? 'Upcoming' : e.end && day > e.end ? 'No result yet' : e.start && e.end ? 'Event window open' : e.start ? 'No result yet' : 'Scheduled';
   }
   function yearsOf(T, gs) {
     var from = SecF.from(idx().maxY), o = {};
@@ -12161,11 +12207,12 @@ window.Ex = (function () {
     var I = idx(), gs = divs(), q = st.q.trim().toLowerCase(), rows = [];
     Object.keys(I.tabs).forEach(function (k) {
       var T = I.tabs[k]; if (!T.years) return;
-      var ys = yearsOf(T, gs);
-      if (!ys.length) return;
+      var ys = yearsOf(T, gs), sc = schedOf(T, gs);
+      if (!ys.length && !sc) return;
       if (st.scope === 'tour' && !T.current) return;
       if (q && (T.tab + ' ' + T.loc).toLowerCase().indexOf(q) === -1) return;
-      rows.push({ T: T, n: ys.length, first: ys[ys.length - 1], last: ys[0] });
+      if (!ys.length) { rows.push({ T: T, n: 0, first: sc.y, last: sc.y, sc: sc }); return; }
+      rows.push({ T: T, n: ys.length, first: ys[ys.length - 1], last: sc && /^(Event window|No result)/.test(sc.s) ? Math.max(ys[0], sc.y) : ys[0], sc: sc });
     });
     var key = { name: function (r) { return r.T.tab.toLowerCase(); }, loc: function (r) { return r.T.loc.toLowerCase(); }, years: function (r) { return r.first; }, ed: function (r) { return r.n; } }[st.sort];
     rows.sort(function (a, b) { var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * st.dir || a.T.tab.localeCompare(b.T.tab); });
@@ -12180,7 +12227,8 @@ window.Ex = (function () {
     var body = rows.map(function (r) {
       var T = r.T;
       return '<div class="ex-row' + (one ? ' one' : '') + '">'
-        + '<div><a class="ex-ev" href="' + evHref(T.tab) + '">' + esc(T.tab) + '</a></div>'
+        + '<div>' + (T.isNew ? '<span class="ex-ev" style="font-size:0.95rem;font-weight:900;font-style:italic;text-transform:uppercase;letter-spacing:-0.03em">' + esc(T.tab) + '</span>' : '<a class="ex-ev" href="' + evHref(T.tab) + '">' + esc(T.tab) + '</a>')
+        + (r.sc ? '<span class="ex-sched">' + r.sc.y + ' · ' + r.sc.s + '</span>' : '') + '</div>'
         + '<div class="ex-c-loc ex-dim">' + esc(T.loc || 'Location not recorded') + '</div>'
         + '<div class="ex-c-yr">' + (r.first === r.last ? r.first : r.first + ' to ' + r.last) + '</div>'
         + '<div class="ex-c-ed">' + r.n + '<span class="ex-lab" style="width:auto;margin-left:4px">ed.</span></div>'
@@ -12189,7 +12237,7 @@ window.Ex = (function () {
     }).join('');
     return SecF.html('Ex.refresh', true)
       + '<header class="ex-head"><div class="ex-eyebrow">' + TOUR[tour()] + ' · Event lineages</div><h1 class="ex-h1">Events</h1>'
-      + '<div class="ex-sub">' + all.length + ' event lineages · ' + nEv.toLocaleString() + ' event divisions · ' + cur + ' on the ' + I.maxY + ' tour</div></header>'
+      + '<div class="ex-sub">' + all.filter(function (k) { return !I.tabs[k].isNew; }).length + ' event lineages · ' + nEv.toLocaleString() + ' event divisions · ' + cur + ' on the ' + I.maxY + ' tour</div></header>'
       + '<div class="ex-bar"><div style="flex:1 1 260px;max-width:380px"><label for="ex-q">Find an event</label>'
       + '<input id="ex-q" type="search" style="width:100%" value="' + esc(st.q) + '" oninput="Ex.q(this.value)" placeholder="Name or location, e.g. Bells, Hawaii"></div>'
       + '<div><label>Show</label><div class="sf-seg"><button type="button" class="' + (st.scope === 'tour' ? 'on' : '') + '" onclick="Ex.scope(\'tour\')">' + I.maxY + ' tour (' + cur + ')</button>'
@@ -12262,7 +12310,7 @@ window.Ex = (function () {
       return '<div class="ex-card"><div class="ex-card-h"><span class="ex-bl">' + c[0] + '</span>' + (c[1] ? '<span class="ex-since">Since ' + hFrom() + '</span>' : '') + '</div>'
         + c[2].map(function (l) {
             return '<div><div>' + (gs.length > 1 ? '<span class="ex-tag">' + GK[l.g].toUpperCase() + '</span>' : '') + '<span class="ex-bv' + (c[3] ? ' sm' : '') + '">' + esc(l.v) + '</span></div>'
-              + '<ul class="ex-people">' + l.people.map(function (p) { return '<li>' + who(p[0]) + ' <span class="ex-dim">' + esc(p[1]) + '</span></li>'; }).join('') + '</ul></div>';
+              + '<ul class="ex-people stack">' + l.people.map(function (p) { return '<li>' + who(p[0]) + ' <span class="ex-dim">' + esc(p[1]) + '</span></li>'; }).join('') + '</ul></div>';
           }).join('') + '</div>';
     }).join('') + '</section>';
   }
@@ -12298,18 +12346,18 @@ window.Ex = (function () {
     if (!R) return '<div class="ex-panel"><div class="ex-note" style="margin:0">No heat scores are held for this event. Heat-level records start in ' + hFrom() + '.</div></div>';
     function tbl(title, head, rows) {
       return '<div class="ex-panel"><span class="ex-h">' + title + ' <span class="ex-since">Since ' + hFrom() + '</span></span>' + (rows.length
-        ? '<div class="ex-scroll"><table class="ex-t"><thead><tr>' + head + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' : '<div class="ex-dim">None in this era.</div>') + '</div>';
+        ? '<div class="ex-scroll list-scroll" tabindex="0"><table class="ex-t"><thead><tr>' + head + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>' : '<div class="ex-dim">None in this era.</div>') + '</div>';
     }
     function yr(i) { return recYear(i); }
     return gs.map(function (g) {
       var k = GK[g], ok = function (r, at) { return yr(r[at]) >= from; };
-      var tot = (R.totals && R.totals[k] || []).filter(function (r) { return ok(r, 2); }).slice(0, 10).map(function (r) {
+      var tot = (R.totals && R.totals[k] || []).filter(function (r) { return ok(r, 2); }).slice(0, 100).map(function (r) {
         return '<tr><td class="r"><b>' + r[0].toFixed(2) + '</b></td><td>' + who(r[1]) + '</td><td>' + yr(r[2]) + '</td><td class="ex-dim">' + esc(r[3]) + '</td></tr>'; });
-      var wav = (R.waves && R.waves[k] || []).filter(function (r) { return ok(r, 2); }).slice(0, 10).map(function (r) {
+      var wav = (R.waves && R.waves[k] || []).filter(function (r) { return ok(r, 2); }).slice(0, 100).map(function (r) {
         return '<tr><td class="r"><b>' + r[0].toFixed(2) + '</b>' + (r[0] >= 10 ? ' <span class="ex-since">10</span>' : '') + '</td><td>' + who(r[1]) + '</td><td>' + yr(r[2]) + '</td><td class="ex-dim">' + esc(r[3]) + '</td></tr>'; });
-      var mar = (R.margins && R.margins[k] || []).filter(function (r) { return ok(r, 3); }).slice(0, 10).map(function (r) {
+      var mar = (R.margins && R.margins[k] || []).filter(function (r) { return ok(r, 3); }).slice(0, 100).map(function (r) {
         return '<tr><td class="r"><b>' + r[0].toFixed(2) + '</b></td><td>' + who(r[1]) + ' <span class="ex-dim">' + r[5].toFixed(2) + '</span></td><td>' + who(r[2]) + ' <span class="ex-dim">' + r[6].toFixed(2) + '</span></td><td>' + yr(r[3]) + '</td><td class="ex-dim">' + esc(r[4]) + '</td></tr>'; });
-      var fin = (R.finals && R.finals[k] || []).filter(function (r) { return ok(r, 3); }).slice().sort(function (a, b) { return a[0] - b[0] || yr(b[3]) - yr(a[3]); }).slice(0, 10).map(function (r) {
+      var fin = (R.finals && R.finals[k] || []).filter(function (r) { return ok(r, 3); }).slice().sort(function (a, b) { return a[0] - b[0] || yr(b[3]) - yr(a[3]); }).slice(0, 100).map(function (r) {
         return '<tr><td class="r"><b>' + (r[0] === 0 ? 'Tied' : r[0].toFixed(2)) + '</b></td><td>' + who(r[1]) + ' <span class="ex-dim">' + r[5].toFixed(2) + (r[0] === 0 ? ', placed first' : '') + '</span></td><td>' + who(r[2]) + ' <span class="ex-dim">' + r[6].toFixed(2) + '</span></td><td>' + yr(r[3]) + '</td></tr>'; });
       var hd = '<th class="r">Score</th><th>Surfer</th><th>Year</th><th>Round</th>';
       return (gs.length > 1 ? '<h2 class="ex-h" style="margin:4px 0 10px;color:#001834">' + G[g] + '</h2>' : '') + '<div class="ex-two">'
@@ -12457,6 +12505,7 @@ window.Ex = (function () {
   function detailHtml(tab) {
     var I = idx(), T = I.tabs[tab];
     if (!T || !T.years) return SecF.html('Ex.refresh', true) + '<div class="ex-empty">No event called “' + esc(tab) + '” on this tour. <a href="#events">All events</a></div>';
+    if (T.isNew || !Object.keys(T.years.women).concat(Object.keys(T.years.men)).length) return SecF.html('Ex.refresh', true) + '<div class="ex-empty">' + esc(tab) + ' has no results yet. <a href="#events">All events</a></div>';
     var gs = divs(), allY = yearsOf(T, ['women', 'men']), nW = Object.keys(T.years.women).length, nM = Object.keys(T.years.men).length;
     var anyY = Object.keys(T.years.women).concat(Object.keys(T.years.men)).map(Number), first = Math.min.apply(null, anyY), last = Math.max.apply(null, anyY), seen = {}, gaps = [];
     anyY.forEach(function (y) { seen[y] = 1; });
@@ -12490,6 +12539,7 @@ window.Ex = (function () {
   return {
     pending: undefined, show: show, refresh: show,
     reset: function () { cache = {}; },
+    now: function () { return idx().maxY; },      // the current season, for the eras of Seasons and Winners too
     q: function (v, redraw) { st.q = v; if (redraw) return show(); var l = document.getElementById('ex-list'), tmp = document.createElement('div'); tmp.innerHTML = listHtml(); if (l) l.innerHTML = tmp.querySelector('#ex-list').innerHTML; },
     scope: function (s) { st.scope = s; show(); },
     sort: function (k) { if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = k === 'ed' ? -1 : 1; } show(); },
@@ -12670,7 +12720,7 @@ window.Sx = (function () {
 
   // ── all seasons ───────────────────────────────────────────────────────────
   function indexHtml() {
-    var g = SecF.one(), ys = years(g), other = years(g === 'women' ? 'men' : 'women'), maxY = Math.max(ys[0] || 0, other[0] || 0), from = SecF.from(maxY), roo = (D().rookies || {})[g] || {};
+    var g = SecF.one(), ys = years(g), other = years(g === 'women' ? 'men' : 'women'), from = SecF.from(Ex.now()), roo = (D().rookies || {})[g] || {};
     var rows = ys.filter(function (y) { return y >= from; }).map(function (y) {
       var rk = ranking(y, g), W = winners(y, g), I = info(y, g);
       return { y: y, champ: rk[0] ? rk[0].name : '', ru: rk[1] ? rk[1].name : '', ev: evRows(y, g).length, dw: Object.keys(W.by).length, roty: (roo[y] || {}).roty || '', live: I.live };
@@ -12709,7 +12759,7 @@ window.Sx = (function () {
     var cards = [], nDone = I.T ? I.done.length : evRows(y, g).length;
     function card(label, v, people, cls, since) {
       cards.push('<div class="ex-card"><div class="ex-card-h"><span class="ex-bl">' + label + '</span>' + (since ? '<span class="ex-since">Heat scores</span>' : '') + '</div>'
-        + '<div><span class="ex-bv ' + (cls || '') + '">' + v + '</span></div><ul class="ex-people">' + people.map(function (p) { return '<li>' + who(p[0]) + ' <span class="ex-dim">' + esc(p[1]) + '</span></li>'; }).join('') + '</ul></div>');
+        + '<div><span class="ex-bv ' + (cls || '') + '">' + v + '</span></div><ul class="ex-people stack">' + people.map(function (p) { return '<li>' + who(p[0]) + ' <span class="ex-dim">' + esc(p[1]) + '</span></li>'; }).join('') + '</ul></div>');
     }
     if (rk[0]) card(I.live ? 'Leader after ' + nDone + ' event' + (nDone !== 1 ? 's' : '') : 'Champion', who(rk[0].name), rk.slice(1, 3).map(function (r) { return [r.name, ord(r.rank)]; }), 'gold sm');
     var most = 0; Object.keys(W.by).forEach(function (n) { if (W.by[n].length > most) most = W.by[n].length; });
@@ -12837,11 +12887,11 @@ window.Sx = (function () {
   function leadersHtml(y, g, H) {
     if (!H) return '<div class="ex-empty">' + (HD().Y && HD().Y[y] ? 'No heat scores are held for this season.' : 'Loading heat scores…') + '</div>';
     function board(title, vl, dl, rows, note) {
-      return '<div class="ex-panel" style="margin:0"><span class="ex-h">' + title + '</span><table class="ex-t"><thead><tr><th class="r" style="width:22px">#</th><th>Surfer</th><th class="r">' + vl + '</th><th>' + dl + '</th></tr></thead><tbody>'
-        + rows.map(function (r, i) { return '<tr><td class="r ex-dim">' + (i + 1) + '</td><td>' + who(r[0]) + '</td><td class="r sx-rk">' + r[1] + '</td><td class="ex-dim" style="font-size:0.75rem">' + esc(r[2]) + '</td></tr>'; }).join('') + '</tbody></table>'
+      return '<div class="ex-panel" style="margin:0"><span class="ex-h">' + title + '</span><div class="ex-scroll list-scroll" tabindex="0" style="max-height:420px"><table class="ex-t"><thead><tr><th class="r" style="width:22px">#</th><th>Surfer</th><th class="r">' + vl + '</th><th>' + dl + '</th></tr></thead><tbody>'
+        + rows.map(function (r, i) { return '<tr><td class="r ex-dim">' + (i + 1) + '</td><td>' + who(r[0]) + '</td><td class="r sx-rk">' + r[1] + '</td><td class="ex-dim" style="font-size:0.75rem">' + esc(r[2]) + '</td></tr>'; }).join('') + '</tbody></table></div>'
         + (note ? '<div class="ex-dim" style="font-size:0.75rem;margin-top:8px">' + note + '</div>' : '') + '</div>';
     }
-    function top(f, ok, n) { return H.list.filter(ok || function () { return 1; }).slice().sort(function (a, b) { return f(b) - f(a) || b.h - a.h || a.n.localeCompare(b.n); }).slice(0, n || 8); }
+    function top(f, ok, n) { return H.list.filter(ok || function () { return 1; }).slice().sort(function (a, b) { return f(b) - f(a) || b.h - a.h || a.n.localeCompare(b.n); }).slice(0, n || 100); }
     var sc = function (s) { return s.h - (s.ph || 0); };
     var q = function (s) { return s.h >= MIN_HEATS; }, pc = function (s) { return Math.round(100 * s.w / s.h); }, note = 'Surfers with ' + MIN_HEATS + ' or more heats.';
     return '<div class="sx-boards">'
@@ -12849,8 +12899,8 @@ window.Sx = (function () {
       + board('Heat win rate', 'Rate', 'Won of surfed', top(function (s) { return s.w / s.h; }, q).map(function (s) { return [s.n, pc(s) + '%', s.w + ' of ' + s.h]; }), note)
       + (H.totals.length ? board('Average heat total', 'Average', 'Heats', top(function (s) { return s.sum / sc(s); }, function (s) { return sc(s) >= MIN_HEATS; }).map(function (s) { return [s.n, (s.sum / sc(s)).toFixed(2), '' + sc(s)]; }), note) : '')
       + (H.waves.length ? board('Excellent-range waves (8.00 and above)', 'Waves', 'Of waves ridden', top(function (s) { return s.x8; }, function (s) { return s.x8 > 0; }).map(function (s) { return [s.n, s.x8, '' + s.rid]; })) : '')
-      + (H.totals.length ? board('Best heat totals', 'Total', 'Event · round', H.totals.slice(0, 8).map(function (t) { return [t[1], t[0].toFixed(2), t[2] + ' · ' + t[3]]; })) : '')
-      + (H.waves.length ? board('Best single waves', 'Wave', 'Event · round', H.waves.slice(0, 8).map(function (w) { return [w[1], w[0].toFixed(2), w[2] + ' · ' + w[3]]; })) : '')
+      + (H.totals.length ? board('Best heat totals', 'Total', 'Event · round', H.totals.slice(0, 100).map(function (t) { return [t[1], t[0].toFixed(2), t[2] + ' · ' + t[3]]; })) : '')
+      + (H.waves.length ? board('Best single waves', 'Wave', 'Event · round', H.waves.slice(0, 100).map(function (w) { return [w[1], w[0].toFixed(2), w[2] + ' · ' + w[3]]; })) : '')
       + '</div>'
       + (H.totals.length ? '' : '<div class="ex-note" style="margin-top:12px">Heats for this season come from the WSL\'s archive pages and the results PDFs: ' + H.pdfEv + ' event' + (H.pdfEv !== 1 ? 's' : '') + ' could be read, so these counts may not cover the whole season. Totals are on the scale of the day, so no averages or best totals are ranked.</div>');
   }
@@ -12970,7 +13020,7 @@ window.Wx = (function () {
   function model() {
     var d = D(), g = SecF.one(), maxY = 0;
     ['women', 'men'].forEach(function (x) { (d.event_results[x] || []).forEach(function (r) { if (+r.year > maxY) maxY = +r.year; }); });
-    var from = SecF.from(maxY), by = (typeof EVENTS_BY_YEAR !== 'undefined' && EVENTS_BY_YEAR && EVENTS_BY_YEAR[g]) || {};
+    var from = SecF.from(Ex.now()), by = (typeof EVENTS_BY_YEAR !== 'undefined' && EVENTS_BY_YEAR && EVENTS_BY_YEAR[g]) || {};
     var evs = events(d, g, from, by), S = {}, list;
     evs.forEach(function (e, i) { e.i = i; if (!e.w) return; var s = S[e.w] || (S[e.w] = { n: e.w, wins: [], nat: nationOf(e.w), f: 0, e: 0 }); s.wins.push(e); });
     Object.keys(d.events).forEach(function (tab) {
@@ -13008,7 +13058,7 @@ window.Wx = (function () {
   function cardsHtml(M, ch) {
     var cards = [], g = M.g;
     function card(label, v, people, cls) {
-      cards.push('<div class="ex-card"><div class="ex-card-h"><span class="ex-bl">' + label + '</span></div><div><span class="ex-bv ' + (cls || '') + '">' + v + '</span></div><ul class="ex-people">'
+      cards.push('<div class="ex-card"><div class="ex-card-h"><span class="ex-bl">' + label + '</span></div><div><span class="ex-bv ' + (cls || '') + '">' + v + '</span></div><ul class="ex-people stack">'
         + people.map(function (p) { return '<li>' + (p[0] ? who(p[0]) + ' ' : '') + '<span class="ex-dim">' + p[1] + '</span></li>'; }).join('') + '</ul></div>');
     }
     function top(f) { var best = 0; M.list.forEach(function (s) { if (f(s) > best) best = f(s); }); return best ? { v: best, who: M.list.filter(function (s) { return f(s) === best; }).sort(function (a, b) { return a.n.localeCompare(b.n); }) } : null; }
@@ -13042,14 +13092,14 @@ window.Wx = (function () {
       if (x == null && y == null) return b.w - a.w; if (x == null) return 1; if (y == null) return -1;
       return (x - y) * dir || b.w - a.w || a.y1 - b.y1 || a.n.localeCompare(b.n);
     });
-    var total = rows.length, shown = st.more ? rows : rows.slice(0, 25), what = (st.nation !== 'all' ? ' from ' + esc(st.nation) : '') + (st.ev !== 'all' ? ' at ' + esc(st.ev) : '');
+    var total = rows.length, shown = rows, what = (st.nation !== 'all' ? ' from ' + esc(st.nation) : '') + (st.ev !== 'all' ? ' at ' + esc(st.ev) : '');
     if (!total) return '<div class="ex-panel"><div style="padding:20px 4px"><div style="font-size:0.95rem;font-weight:800;color:#001834">No ' + G[M.g].toLowerCase() + '&#39;s event winners' + what + '</div>'
       + '<div class="ex-dim" style="font-size:0.82rem;margin:8px 0 12px">Try the other division or era, or clear the filters.</div><button type="button" class="ex-ghost" onclick="Wx.clear()">Clear filters</button></div></div>';
     var linked = M.evs.filter(function (e) { return e.w && e.tab; }).length, won = M.evs.filter(function (e) { return e.w; }).length;
     return '<div class="ex-panel"><div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;justify-content:space-between;margin-bottom:8px"><span class="ex-h" style="margin:0">' + (what ? 'Winners' + what : 'Every winner ranked by wins') + ' · ' + (shown.length < total ? 'top ' + shown.length + ' of ' + total : total) + '</span><span class="ex-dim" style="font-size:0.75rem">Tap a column to sort</span></div>'
-      + '<div class="ex-scroll"><table class="ex-t" style="min-width:900px"><thead><tr><th class="r" style="width:28px">#</th>' + C.map(function (c) { return '<th class="' + (c[2] ? (c[0] === 'n' ? 'stick' : '') : 'r') + '"><button type="button" class="' + (k === c[0] ? 'on' : '') + '" aria-label="Sort by ' + c[1] + '" onclick="Wx.sort(\'' + c[0] + '\')">' + c[1] + (k === c[0] ? (dir < 0 ? ' ▼' : ' ▲') : '') + '</button></th>'; }).join('') + '</tr></thead><tbody>'
+      + '<div class="ex-scroll list-scroll" tabindex="0"><table class="ex-t" style="min-width:900px"><thead><tr><th class="r" style="width:28px">#</th>' + C.map(function (c) { return '<th class="' + (c[2] ? (c[0] === 'n' ? 'stick' : '') : 'r') + '"><button type="button" class="' + (k === c[0] ? 'on' : '') + '" aria-label="Sort by ' + c[1] + '" onclick="Wx.sort(\'' + c[0] + '\')">' + c[1] + (k === c[0] ? (dir < 0 ? ' ▼' : ' ▲') : '') + '</button></th>'; }).join('') + '</tr></thead><tbody>'
       + shown.map(function (r, i) { return '<tr><td class="r ex-dim">' + (i + 1) + '</td><td class="stick">' + who(r.n) + '</td><td class="ex-dim">' + esc(r.nat || '—') + '</td><td class="r wx-num gold">' + r.w + '</td><td class="r">' + (r.e ? r.f : '<span class="ex-dim">—</span>') + '</td><td class="r">' + (r.e || '<span class="ex-dim">—</span>') + '</td><td class="r">' + (r.rate == null ? '<span class="ex-dim">—</span>' : r.rate.toFixed(1) + '%') + '</td><td class="r">' + yl(r.y1, M.g) + '</td><td class="r">' + yl(r.y2, M.g) + '</td><td class="r">' + r.v + '</td></tr>'; }).join('')
-      + '</tbody></table></div>' + (total > 25 ? '<div style="margin-top:12px"><button type="button" class="ex-ghost" onclick="Wx.more()">' + (st.more ? 'Show the top 25' : 'Show all ' + total) + '</button></div>' : '')
+      + '</tbody></table></div>'
       + '<div class="ex-note" style="margin:12px 0 0">Wins come from every event in the Events index. Finals, events entered, win rate and venues won come from the ' + linked + ' of ' + won + ' won events that are linked to an event page' + (linked < won ? ', so for some surfers they read low' : '') + '. The WSL Finals decide the title and are not counted as an event win.</div></div>';
   }
   function titlesHtml(M, ch) {
@@ -13077,12 +13127,12 @@ window.Wx = (function () {
     won.forEach(function (e) { var a = ageAt(e, g); if (a) { aged.push({ a: a, e: e }); wa[a.years] = (wa[a.years] || 0) + 1; } });
     aged.sort(function (x, y) { return x.a.total - y.a.total; });
     function tbl(title, list) {
-      return '<div class="ex-panel"><span class="ex-h">' + title + '</span>' + (list.length ? '<table class="ex-t"><thead><tr><th class="r">Age</th><th>Surfer</th><th>Event</th></tr></thead><tbody>'
-        + list.map(function (x) { return '<tr><td class="r wx-num">' + x.a.years + 'y ' + x.a.days + 'd</td><td>' + who(x.e.w) + '</td><td>' + el(x.e, g, x.e.name) + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="ex-dim">None with a known age.</div>') + '</div>';
+      return '<div class="ex-panel"><span class="ex-h">' + title + '</span>' + (list.length ? '<div class="ex-scroll list-scroll" tabindex="0"><table class="ex-t"><thead><tr><th class="r">Age</th><th>Surfer</th><th>Event</th></tr></thead><tbody>'
+        + list.map(function (x) { return '<tr><td class="r wx-num">' + x.a.years + 'y ' + x.a.days + 'd</td><td>' + who(x.e.w) + '</td><td>' + el(x.e, g, x.e.name) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="ex-dim">None with a known age.</div>') + '</div>';
     }
     var peak = Object.keys(wa).sort(function (a, b) { return wa[b] - wa[a]; })[0];
     return '<div class="wx-cov"><strong style="color:#001834">' + withDob + ' of ' + M.list.length + ' winners have a full date of birth.</strong> Ages below cover ' + aged.length + ' of ' + won.length + ' wins. Winners with a birth year only, or none, are left out of every age record.</div>'
-      + '<div class="ex-two">' + tbl('Youngest winners', aged.slice(0, 10)) + tbl('Oldest winners', aged.slice(-10).reverse())
+      + '<div class="ex-two">' + tbl('Youngest winners', aged.slice(0, 100)) + tbl('Oldest winners', aged.slice(-100).reverse())
       + '<div class="ex-panel"><span class="ex-h">Wins by age · ' + aged.length + ' wins with a known age</span>' + bars(wa, '#001834', 'Bar chart of wins by age at the time of the win.' + (peak ? ' Most wins at age ' + peak + '.' : '')) + '</div>'
       + '<div class="ex-panel"><span class="ex-h">Age at first win · ' + firstN + ' surfers</span>' + bars(fa, '#1f5fa8', 'Bar chart of age at first event win for ' + firstN + ' surfers.') + '</div></div>';
   }
@@ -13105,7 +13155,7 @@ window.Wx = (function () {
   function streaksHtml(M) {
     var won = M.evs.filter(function (e) { return e.w; }), runs = [], cur = null;
     won.forEach(function (e) { if (cur && cur.n === e.w) { cur.c++; cur.b = e; } else { cur = { n: e.w, c: 1, a: e, b: e }; runs.push(cur); } });
-    runs = runs.filter(function (r) { return r.c >= 2; }).sort(function (x, y) { return y.c - x.c || x.a.i - y.a.i; }).slice(0, 8);
+    runs = runs.filter(function (r) { return r.c >= 2; }).sort(function (x, y) { return y.c - x.c || x.a.i - y.a.i; });
     var yi = {}; M.years.forEach(function (y, i) { yi[y] = i; });
     var seas = [], gaps = [];
     M.list.forEach(function (s) {
@@ -13118,17 +13168,17 @@ window.Wx = (function () {
       }
     });
     seas.sort(function (x, y) { return y.c - x.c || x.a - y.a; }); gaps = gaps.filter(function (x) { return x.c >= 2; }).sort(function (x, y) { return y.c - x.c || x.a - y.a; });
-    var firsts = M.list.slice().sort(function (a, b) { return b.wins[0].i - a.wins[0].i; }).slice(0, 8);
+    var firsts = M.list.slice().sort(function (a, b) { return b.wins[0].i - a.wins[0].i; });
     var skipped = []; for (var y = M.years[0]; y < M.years[M.years.length - 1]; y++) if (yi[y] == null) skipped.push(y);
     function card(title, vl, dl, rows, note) {
-      return '<div class="ex-panel"><span class="ex-h">' + title + '</span>' + (rows.length ? '<table class="ex-t"><thead><tr><th class="r">' + vl + '</th><th>Surfer</th><th>' + dl + '</th></tr></thead><tbody>'
-        + rows.map(function (r) { return '<tr><td class="r wx-num">' + r[0] + '</td><td>' + who(r[1]) + '</td><td style="color:#334155;font-size:0.75rem">' + r[2] + '</td></tr>'; }).join('') + '</tbody></table>' : '<div class="ex-dim">None in this era.</div>')
+      return '<div class="ex-panel"><span class="ex-h">' + title + '</span>' + (rows.length ? '<div class="list-scroll" tabindex="0" style="max-height:420px"><table class="ex-t"><thead><tr><th class="r">' + vl + '</th><th>Surfer</th><th>' + dl + '</th></tr></thead><tbody>'
+        + rows.map(function (r) { return '<tr><td class="r wx-num">' + r[0] + '</td><td>' + who(r[1]) + '</td><td style="color:#334155;font-size:0.75rem">' + r[2] + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="ex-dim">None in this era.</div>')
         + (note ? '<div class="ex-dim" style="font-size:0.75rem;margin-top:8px">' + note + '</div>' : '') + '</div>';
     }
     return '<div class="ex-two">'
       + card('Consecutive event wins', 'Wins', 'From · to', runs.map(function (r) { return [r.c, r.n, esc(r.a.name) + ' → ' + esc(r.b.name)]; }), 'Events run in the order of the Events index. Events with no winner are passed over.')
-      + card('Wins in consecutive seasons', 'Seasons', 'Run', seas.slice(0, 8).map(function (r) { return [r.c, r.n, r.a + ' to ' + r.b]; }), skipped.length ? 'No tour in ' + skipped.join(', ') + ', so the seasons either side count as consecutive.' : '')
-      + card('Longest gap between wins', 'Years', 'Between', gaps.slice(0, 8).map(function (r) { return [r.c, r.n, r.a + ' → ' + r.b]; }))
+      + card('Wins in consecutive seasons', 'Seasons', 'Run', seas.map(function (r) { return [r.c, r.n, r.a + ' to ' + r.b]; }), skipped.length ? 'No tour in ' + skipped.join(', ') + ', so the seasons either side count as consecutive.' : '')
+      + card('Longest gap between wins', 'Years', 'Between', gaps.map(function (r) { return [r.c, r.n, r.a + ' → ' + r.b]; }))
       + card('Most recent first-time winners', 'Year', 'First win', firsts.map(function (s) { return [s.wins[0].year, s.n, el(s.wins[0], M.g, s.wins[0].name.replace(/^\d{4}\s+/, ''))]; }), M.from ? 'First win within this era.' : '')
       + '</div>';
   }
@@ -13146,11 +13196,11 @@ window.Wx = (function () {
   function allHtml(M) {
     var g = M.g, T = [['ct', 'CT', typeof CT_DATA !== 'undefined' && CT_DATA], ['cs', 'CS', typeof CS_DATA !== 'undefined' && CS_DATA], ['lt', 'LT', typeof LT_DATA !== 'undefined' && LT_DATA]], S = {};
     T.forEach(function (t) { if (!t[2] || !t[2].event_results) return; events(t[2], g, M.from, null).forEach(function (e) { if (!e.w) return; var s = S[e.w] || (S[e.w] = { n: e.w, t: 0, by: {} }); s.t++; s.by[t[0]] = (s.by[t[0]] || 0) + 1; }); });
-    var rows = Object.keys(S).map(function (n) { return S[n]; }).sort(function (a, b) { return b.t - a.t || a.n.localeCompare(b.n); }), shown = st.more ? rows : rows.slice(0, 50);
+    var rows = Object.keys(S).map(function (n) { return S[n]; }).sort(function (a, b) { return b.t - a.t || a.n.localeCompare(b.n); }), shown = rows;
     if (!rows.length) return '<div class="ex-empty">No event wins in this era.</div>';
-    return '<div class="ex-panel"><span class="ex-h">Event wins on every tour · ' + (shown.length < rows.length ? 'top ' + shown.length + ' of ' + rows.length : rows.length) + ' surfers</span><div class="ex-scroll"><table class="ex-t"><thead><tr><th class="r" style="width:28px">#</th><th>Surfer</th><th class="r">Wins</th><th>By tour</th></tr></thead><tbody>'
+    return '<div class="ex-panel"><span class="ex-h">Event wins on every tour · ' + rows.length + ' surfers</span><div class="ex-scroll list-scroll" tabindex="0"><table class="ex-t"><thead><tr><th class="r" style="width:28px">#</th><th>Surfer</th><th class="r">Wins</th><th>By tour</th></tr></thead><tbody>'
       + shown.map(function (s, i) { return '<tr><td class="r ex-dim">' + (i + 1) + '</td><td><a href="#athletes/' + encodeURIComponent(s.n) + '">' + esc(s.n) + '</a></td><td class="r wx-num gold">' + s.t + '</td><td>' + T.map(function (t) { return s.by[t[0]] ? '<span class="wx-pill">' + t[1] + ' ' + s.by[t[0]] + '</span>' : ''; }).join('') + '</td></tr>'; }).join('')
-      + '</tbody></table></div>' + (rows.length > 50 ? '<div style="margin-top:12px"><button type="button" class="ex-ghost" onclick="Wx.more()">' + (st.more ? 'Show the top 50' : 'Show all ' + rows.length) + '</button></div>' : '')
+      + '</tbody></table></div>'
       + '<div class="ex-note" style="margin:12px 0 0">Championship Tour, Challenger Series and Longboard Tour event wins, joined on the surfer&#39;s name as each Sheet writes it.</div></div>';
   }
   var LISTS = [['champs', 'World champions'], ['wins', 'Event wins'], ['venue', 'Venue records'], ['streak', 'Consecutive wins'], ['roty', 'Rookies of the year']];
@@ -13177,11 +13227,10 @@ window.Wx = (function () {
   }
   return {
     show: show, refresh: show,
-    sub: function (s) { st.sub = s; st.more = false; show(); },
+    sub: function (s) { st.sub = s; show(); },
     sort: function (k) { if (st.sort === k) st.dir = -st.dir; else { st.sort = k; st.dir = (k === 'n' || k === 'nat' || k === 'y1') ? 1 : -1; } show(); },
     nation: function (v) { st.nation = v; show(); }, ev: function (v) { st.ev = v; show(); },
-    clear: function () { st.nation = 'all'; st.ev = 'all'; show(); },
-    more: function () { st.more = !st.more; show(); }
+    clear: function () { st.nation = 'all'; st.ev = 'all'; show(); }
   };
 })();
 </script>
