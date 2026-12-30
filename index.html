@@ -1798,7 +1798,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261229162039"></script>
+<script src="data.js?v=20261229191131"></script>
 <script src="qspj.js?v=20261212084633" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261229083227" onerror="this.remove()"></script>
 <script src="registry.js?v=20261212090414" onerror="this.remove()"></script>
@@ -10932,7 +10932,7 @@ window.Prof = (function () {
       if (!a) return;
       Object.keys(a.rankings || {}).forEach(function (y) {
         var r = a.rankings[y], rank = typeof r === 'object' ? r.rank : r;
-        if (rank && !seen[y]) { seen[y] = 1; out.push({ yr: +y, rank: rank, wc: !!(r && r.wc), live: false }); }
+        if (rank && !seen[y]) { seen[y] = 1; out.push({ yr: +y, rank: rank, wc: !!(r && r.wc), inj: !!(r && r.inj), live: false }); }
       });
       var ts = D.tour_seasons || {}, g = a.gender || gOf(reg);
       var yrs = Object.keys(ts).filter(function (k) { return k.slice(5) === g; }).map(function (k) { return +k.slice(0, 4); });
@@ -10947,7 +10947,14 @@ window.Prof = (function () {
     });
     return out.sort(function (a, b) { return b.yr - a.yr; });
   }
-  function latestSeason(reg, src) {
+  // The season a profile's event-by-event strip and its note are about. On the CT, the newest one the
+  // surfer was ranked in. A row on the season tab alone is no ranked season: the CT's tabs list
+  // everyone who surfed an event (owner, 30 Dec 2026). Nor is a marked rank ("47*", "38^"), unless
+  // the rankings carried the surfer during that season (two E columns or more). With no such season:
+  // the newest one they surfed in, ranked: false, and the note says NO_RANK.
+  // On the Longboard Tour, whose tabs list ranked surfers only: the newest one they surfed in.
+  var NO_RANK = 'No season ranking.';
+  function latestSeason(reg, src, S) {
     var D = ds(src);
     if (!D || !D.tour_seasons) return null;
     var n = ((reg.sources || {})[src] || [])[0], a = D.athletes && D.athletes[n];
@@ -10955,13 +10962,18 @@ window.Prof = (function () {
     var g = a.gender || gOf(reg);
     var yrs = Object.keys(D.tour_seasons).filter(function (k) { return k.slice(5) === g; }).map(function (k) { return +k.slice(0, 4); })
       .sort(function (x, y) { return y - x; });
+    var newest = null;
     for (var i = 0; i < yrs.length; i++) {
       var s = D.tour_seasons[yrs[i] + '-' + g], row = (s.athletes || []).find(function (x) { return x.name === n; });
       // on the Challenger Series, a row with only QS 6000 INTL placings and no
       // ranking is not a Challenger season (LowerTour.csQualifiedRow)
-      if (row && Object.keys(row.placings || {}).length && (src !== 'CS' || LowerTour.csQualifiedRow(s, row))) return { yr: yrs[i], season: s, row: row };
+      if (!row || !Object.keys(row.placings || {}).length || (src === 'CS' && !LowerTour.csQualifiedRow(s, row))) continue;
+      var fin = S.filter(function (x) { return x.yr === yrs[i]; })[0], L = { yr: yrs[i], season: s, row: row, rank: fin && fin.rank, ranked: true };
+      var held = Object.keys(row.progression || {}).filter(function (k) { return /^E\d+$/.test(k); }).length;
+      if (src !== 'CT' || fin && row.rank != null && (!(fin.wc || fin.inj) || held > 1)) return L;
+      if (!newest) { L.ranked = false; newest = L; }
     }
-    return null;
+    return newest;
   }
   // where the surfer stands now on each WSL tour: the newest season on the
   // season tabs for the CT, Challenger Series and Longboard Tour, and the
@@ -11509,10 +11521,10 @@ window.Prof = (function () {
       // Challenger Series (owner, 13 Dec 2026): standout results, the ranking
       // chart, then every result in one table by season (csResultsCard)
       if (sc === 'CS') return html + csResultsCard(ctx, E, S, own);
-      var L = latestSeason(reg, sc);
+      var L = latestSeason(reg, sc, S);
       var strip = L ? card(L.yr + ' season, event by event', tiles(L.season.events.filter(function (k) { return L.row.placings[k] != null; }).map(function (k) {
         return { src: sc, place: Number(L.row.placings[k]), year: k, venue: '', event: k };
-      }), { top: function (e) { return e.year; }, sub: function () { return ''; } }) + '<div class="pf-note">' + (S[0] && S[0].live && S[0].yr === L.yr ? 'Ranked ' + ord(S[0].rank) + ', season in progress.' : 'Finished ' + ord((S.filter(function (x) { return x.yr === L.yr; })[0] || {}).rank) + '.') + '</div>') : '';
+      }), { top: function (e) { return e.year; }, sub: function () { return ''; } }) + '<div class="pf-note">' + (S[0] && S[0].live && S[0].yr === L.yr ? 'Ranked ' + ord(S[0].rank) + ', season in progress.' : L.ranked ? 'Finished ' + ord(L.rank) + '.' : NO_RANK) + '</div>') : '';
       html += '<div class="pf-row">' + card(LONG[sc] + ' ranking by season', rankChart(S), ' style="flex:1 1 420px"') + (strip ? '<div style="flex:1 1 420px;min-width:0">' + strip + '</div>' : '') + '</div>';
       if (ow.length) html += card(NAME[sc] + ' wins (' + ow.length + ')', winsList(ctx, sc, ow));
       var ie = E.filter(function (e) { return e.intl; }), off = sc === 'CS' ? (_csOff[reg.id] || []) : [];
