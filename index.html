@@ -1798,7 +1798,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261230163331"></script>
+<script src="data.js?v=20261231002846"></script>
 <script src="qspj.js?v=20261212084633" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20261231065006" onerror="this.remove()"></script>
 <script src="registry.js?v=20261212090414" onerror="this.remove()"></script>
@@ -1937,14 +1937,83 @@ function _selectAthlete(name) {
 // Athletes Registry (registry.js, written by build_registry.py).
 var REG_ORDER = ['CT', 'CS', 'LT', 'QS', 'PJ', 'LQS', 'WSG', 'WJSC', 'WLC', 'SUP', 'WPSC', 'KB', 'BB', 'WMSC', 'Olympics', 'PanAm', 'AsianGames'];
 var _reg = null;
+// The people one source's data holds: name -> [[gender, nation, WSL ids or null]], or null when the source is not loaded
+function regSourceNames(src) {
+  var out = Object.create(null), put = function (n, g, nat, ids) { (out[n] = out[n] || []).push([String(g || '').charAt(0), nat || '', ids || null]); };
+  var T = { CT: typeof CT_DATA !== 'undefined' && CT_DATA, CS: typeof CS_DATA !== 'undefined' && CS_DATA, LT: typeof LT_DATA !== 'undefined' && LT_DATA };
+  var I = { WSG: typeof ISA_WSG_DATA !== 'undefined' && ISA_WSG_DATA, WJSC: typeof ISA_WJ_DATA !== 'undefined' && ISA_WJ_DATA,
+            WLC: typeof ISA_WLC_DATA !== 'undefined' && ISA_WLC_DATA, SUP: typeof ISA_SUP_DATA !== 'undefined' && ISA_SUP_DATA,
+            WPSC: typeof ISA_WPSC_DATA !== 'undefined' && ISA_WPSC_DATA, Olympics: typeof OLYMPIC_DATA !== 'undefined' && OLYMPIC_DATA,
+            PanAm: typeof PANAM_DATA !== 'undefined' && PANAM_DATA, AsianGames: typeof ASIANGAMES_DATA !== 'undefined' && ASIANGAMES_DATA };
+  if (src in T) {
+    if (!T[src] || !T[src].athletes) return null;
+    Object.keys(T[src].athletes).forEach(function (n) { var a = T[src].athletes[n]; put(n, a.gender, a.nation); });
+  } else if (src === 'QS' || src === 'PJ' || src === 'LQS') {
+    if (!qpHasData()) return null;
+    var Q = qpIndex();
+    Q.list[src.toLowerCase()].forEach(function (i) { put(Q.A[i][0], Q.A[i][2], Q.A[i][1], Q.A[i][4]); });
+  } else {
+    var D = src in I ? I[src] : (ISA_MD_BY_CODE[src] && ISA_MD_BY_CODE[src].data());
+    if (!D || !D.athletes) return null;
+    D.athletes.forEach(function (a) { put(a.name, a.gender, a.country || a.nation); });
+  }
+  return out;
+}
+// Names that changed since the registry was last built. The next registry build makes both parts moot; a
+// namesake's results are never taken in.
+//  1. A Sheet respelt (Joel Sosa, 31 Dec 2026): a source name the data no longer holds gives way to the athlete's
+//     main name, when the data holds that one, nobody else in the registry goes by it in any source, and every
+//     row under it has the athlete's gender and one of the nations the registry gives them.
+//  2. A QS, Pro Junior or LQS surfer shown by a name no registry athlete has there (two WSL records joined: Randu
+//     Urcia -> Randu Laveriano Urcia): by the WSL records. One athlete gets the name, the one holding most of the
+//     records (the first, if equal), so that a link from the tour's pages still finds one profile.
+function regRespelt(rows) {
+  var names = {}, owner = Object.create(null), byW = {};
+  var src = function (s) { return s in names ? names[s] : (names[s] = regSourceNames(s)); };
+  rows.forEach(function (a) {
+    [a.name].concat.apply([a.name], Object.keys(a.sources || {}).map(function (s) { return a.sources[s] || []; })).forEach(function (n) {
+      owner[n] = owner[n] === undefined || owner[n] === a.id ? a.id : null;
+    });
+    (a.wsl_ids || []).forEach(function (w) { (byW[w] = byW[w] || []).push(a); });
+  });
+  var QPS = ['QS', 'PJ', 'LQS'];
+  rows.forEach(function (a) {
+    Object.keys(a.sources || {}).forEach(function (s) {
+      var L = a.sources[s] || [], has = QPS.indexOf(s) === -1 && src(s);
+      if (!has || L.indexOf(a.name) !== -1 || owner[a.name] !== a.id || !has[a.name]) return;
+      var keep = L.filter(function (n) { return has[n]; });
+      if (keep.length === L.length) return;
+      var nats = [a.nation].concat((a.flags || []).map(function (f) { return f[0]; }));
+      if (has[a.name].every(function (r) { return r[0] === a.gender && r[1] && nats.indexOf(r[1]) !== -1; })) a.sources[s] = keep.concat(a.name);
+    });
+  });
+  QPS.forEach(function (s) {
+    var has = src(s), claimed = Object.create(null);
+    if (!has) return;
+    rows.forEach(function (a) { ((a.sources || {})[s] || []).forEach(function (n) { claimed[n] = 1; }); });
+    Object.keys(has).forEach(function (n) {
+      if (claimed[n] || has[n].length !== 1) return;
+      var hits = {}, best = null;
+      has[n][0][2].forEach(function (w) { (byW[w] || []).forEach(function (a) { if (a.gender === has[n][0][0]) hits[a.id] = { a: a, k: (hits[a.id] ? hits[a.id].k : 0) + 1 }; }); });
+      Object.keys(hits).forEach(function (id) { if (!best || hits[id].k > best.k) best = hits[id]; });
+      if (!best) return;
+      best.a.sources = best.a.sources || {};
+      best.a.sources[s] = (best.a.sources[s] || []).filter(function (x) { return has[x]; }).concat(n);
+    });
+  });
+}
 function regData() {
   if (_reg) return _reg;
   var REGD = (typeof window !== 'undefined' && window.ATHLETE_REGISTRY) || null;
   if (!REGD) return null;
   var F = REGD.fields, byId = {}, bySrc = {};
-  REGD.athletes.forEach(function (row) {
+  var rows = REGD.athletes.map(function (row) {
     var a = {};
     F.forEach(function (f, i) { a[f] = row[i]; });
+    return a;
+  });
+  regRespelt(rows);
+  rows.forEach(function (a) {
     byId[a.id] = a;
     Object.keys(a.sources || {}).forEach(function (s) {
       (a.sources[s] || []).forEach(function (n) {
@@ -4990,7 +5059,7 @@ function qpIndex() {
       var f = e[9];
       for (var i = 0; i < f.length; i += 3) {
         var r = res[f[i]] || (res[f[i]] = { qs: [], pj: [], lqs: [] });
-        r[t].push([ei, f[i + 1], f[i + 2]]);
+        r[t].push([ei, f[i + 1], f[i + 2], f[i]]);
       }
     });
   });
@@ -5004,7 +5073,7 @@ function qpIndex() {
   return QP;
 }
 
-// All of an athlete's results on one tour, newest first: [[evIdx, place, pts], ...]
+// All of an athlete's results on one tour, newest first: [[evIdx, place, pts, athlete], ...]
 function qpResults(name, tour) {
   var Q = qpIndex(), rows = [];
   (Q.nameIdx[name] || []).forEach(function (i) { if (Q.res[i]) rows = rows.concat(Q.res[i][tour]); });
@@ -5083,6 +5152,7 @@ function buildQPCard(name, tour, keepOpen) {
     body += '<tr style="background:' + qpRowBg(p) + '">'
       + '<td style="' + QP_TD + ';color:#5a7090;white-space:nowrap;font-size:0.72rem">' + escHtml((e[7] || '').replace(/,?\s*20\d\d/g, '')) + '</td>'
       + '<td style="' + QP_TD + '">' + qpEvLink(e) + '<div style="font-size:0.7rem;color:#5a7090;margin-top:2px">' + escHtml(e[6] || LowerTour.sameEventLocation(e, ALLQ) || 'Location not given by the WSL') + '</div>'
+      + (qpDayNation(e[0], r[3]) ? '<div class="qp-day-nation" style="font-size:0.7rem;color:#5a7090;margin-top:2px">Surfed for ' + escHtml(qpDayNation(e[0], r[3])) + '</div>' : '')
       + (qpSeasonAlso(e[0]) ? '<div style="font-size:0.7rem;color:#5a7090;margin-top:2px">' + escHtml(qpSeasonAlso(e[0])) + '</div>' : '') + '</td>'
       + '<td class="er-loc-col" style="' + QP_TD + ';color:#5a7090;font-size:0.72rem;white-space:nowrap">' + escHtml(IX[e[8]] ? 'QS 6000 INTL' : e[5]) + '</td>'
       + '<td style="' + QP_TD + ';white-space:nowrap"><span class="chip ' + qpPlaceCls(p) + '">' + csOrdinal(p) + '</span></td>'
@@ -5322,6 +5392,12 @@ function qpMark(key, i) {
   return ((m.fh || []).indexOf(i) !== -1 ? tag('from the heats', 'The WSL prints no placing here: worked out from its heats (no points)') : '')
     + ((m.nc || []).indexOf(i) !== -1 ? tag('not checked', 'Not checked for a no-show: the heats the WSL published for this event are incomplete') : '');
 }
+// The flag of the day: QSPJ_DATA.result_nations {event key: {athlete: nation}} holds the nation the
+// WSL printed with a result, only where it is not the one the surfer is shown with ('' where it is).
+function qpDayNation(key, i) {
+  var n = qpHasData() && QSPJ_DATA.result_nations && QSPJ_DATA.result_nations[key];
+  return (n && n[i]) || '';
+}
 function qpEventNote(key) {
   var n = qpHasData() && QSPJ_DATA.event_notes && QSPJ_DATA.event_notes[key];
   return n ? '<div class="qp-evnote" style="padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:0.72rem;color:#7a5a00;background:#fffbea">' + escHtml(n) + '</div>' : '';
@@ -5333,7 +5409,7 @@ function qpEventDetail(e) {
     rows += '<tr style="background:' + qpRowBg(p) + '">'
       + '<td style="' + QP_TD + ';width:60px"><span class="chip ' + qpPlaceCls(p) + '">' + csOrdinal(p) + '</span></td>'
       + '<td style="' + QP_TD + '"><a href="#' + qpTour + '/' + f[i] + '" style="color:#001834;font-weight:700;text-decoration:none">' + escHtml(a[0]) + '</a>' + qpMark(e[0], f[i]) + '</td>'
-      + '<td style="' + QP_TD + ';color:#5a7090;font-size:0.74rem">' + escHtml(a[1]) + '</td>'
+      + '<td style="' + QP_TD + ';color:#5a7090;font-size:0.74rem">' + escHtml(qpDayNation(e[0], f[i]) || a[1]) + '</td>'
       + '<td style="' + QP_TD + ';color:#5a7090;font-size:0.74rem;text-align:right">' + (f[i + 2] ? f[i + 2].toLocaleString() : '—') + '</td></tr>';
   }
   return '<div style="margin:0 12px;background:#fff;border:1px solid #e2e8f0;border-radius:4px;overflow:hidden">'
@@ -10854,7 +10930,7 @@ window.Prof = (function () {
                 var d = ((CSD.events[ix.tab] || {})[g] || {})[cn], cp = d && d.years && Number(d.years[ix.year]);
                 if (cp && LowerTour.csStatus(CSD, g, cn, ix.tab, ix.year, cp) === 'counted') csc = true;
               });
-              out.push({ src: src, name: n, g: g, year: e[1], place: r[1], pts: r[2], ei: r[0], eid: e[0], vkey: qv[0],
+              out.push({ src: src, name: n, g: g, year: e[1], place: r[1], pts: r[2], ei: r[0], eid: e[0], dayNation: qpDayNation(e[0], r[3]), vkey: qv[0],
                          venue: qv[1], loc: qv[2] || '', event: e[1] + ' ' + e[4], ename: e[4], dates: e[7] || '', sd: e[2],
                          season: LowerTour.seasonOf(e, SM), url: e[8] || '', tier: e[5] || src, intl: !!ix, alsoCS: csc });
             });
@@ -11141,6 +11217,7 @@ window.Prof = (function () {
           return '<tr><td class="d nw">' + esc(o.date(e)) + '</td><td class="pf-ev">'
             + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' + esc(o.name(e)) + '</a>' : '<b>' + esc(o.name(e)) + '</b>')
             + '<div class="pf-sm pf-loc">' + where + '</div>' + (tier ? '<div class="pf-sm pf-rtier">' + tier + '</div>' : '')
+            + (e.dayNation ? '<div class="pf-sm pf-day">Surfed for ' + esc(e.dayNation) + '</div>' : '')
             + (o.note && o.note(e) ? '<div class="pf-sm pf-also">' + esc(o.note(e)) + '</div>' : '') + (o.heats ? o.heats(e) : '') + '</td>'
             + (o.tier ? '<td class="pf-tcol pf-sm">' + tier + '</td>' : '')
             + '<td><span class="pf-cell ' + pcls(e.place) + '">' + esc(ord(e.place)) + '</span></td>'
