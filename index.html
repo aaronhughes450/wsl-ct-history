@@ -168,6 +168,8 @@
   .stat-card { background: var(--surface2); border: 1px solid var(--border); border-radius: 4px; padding: 10px 14px; }
   .bio-input { width: 100%; background: transparent; border: none; border-bottom: 1px solid rgba(0,24,52,0.15); border-radius: 0; padding: 4px 0; color: #001834; font-size: 0.82rem; font-weight: 600; outline: none; font-family: 'Inter', sans-serif; transition: border-color 0.15s; }
   .bio-input:focus { border-bottom-color: #001834; border-bottom-width: 2px; }
+  .bio-input[readonly]:focus { border-bottom: 1px solid rgba(0,24,52,0.15); }
+  .bio-from-sheet { font-size: 0.6rem; color: var(--text-dim); margin-top: 3px; line-height: 1.35; }
   .stat-card-label { font-size: 0.5625rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700; line-height: 1.2; }
   .stat-card-value { font-size: 4rem; font-weight: 900; font-style: italic; color: #001834; margin-top: 4px; letter-spacing: -0.05em; line-height: 1; }
   .stat-card-sub { font-size: 0.6rem; color: #64748b; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; margin-top: 4px; }
@@ -1808,7 +1810,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20261231161954"></script>
+<script src="data.js?v=20270101004251"></script>
 <script src="qspj.js?v=20261212084633" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20270101105632" onerror="this.remove()"></script>
 <script src="registry.js?v=20261212090414" onerror="this.remove()"></script>
@@ -2497,7 +2499,7 @@ function filterAthletes(query) {
     const div = document.createElement('div');
     div.className = 'athlete-item' + (name === currentAthlete ? ' selected' : '');
     const displayNation = a.wildcard_only
-      ? (() => { const _wn = localStorage.getItem(`bio__${name}__nation`); return _wn !== null ? _wn : (APP_DATA[`bio__${name}__nation`] || ''); })()
+      ? bioValue(`bio__${name}__nation`)
       : (a.nation || '');
     const nationSpan = `<span class="athlete-item-nation">${displayNation}</span>`;
     const wcBadge    = a.wildcard_only ? '<span class="athlete-item-wc">WC</span>' : '';
@@ -2796,10 +2798,23 @@ function isaNationCell(nat) {
   return '<span title="' + escHtml(nat) + '">' + nationFlag(nat) + escHtml(nat) + '</span>';
 }
 
-// Stance lookup: user edits (localStorage) first, then embedded APP_DATA fallback.
-function getAthleteStance(name) {
-  const _sv = localStorage.getItem('bio__' + name + '__stance'); return _sv !== null ? _sv : (APP_DATA['bio__' + name + '__stance'] || '');
+// A surfer's birthplace, residence, stance and wildcard nation: what the Athletes
+// Registry's "Bio" tab says (SHEET_BIO), on every device. Only where the tab is blank,
+// what was typed in the app (localStorage, which the sync fills), then the build's own
+// (APP_DATA). A typed value the tab overrules is kept, here and in the database.
+function sheetBio(key) { return (typeof SHEET_BIO !== 'undefined' && SHEET_BIO && SHEET_BIO[key]) || ''; }
+function bioValue(key) {
+  const typed = localStorage.getItem(key);
+  return sheetBio(key) || (typed !== null ? typed : (APP_DATA[key] || ''));
 }
+// The box of a field the tab fills: to read, not to type in. '' where the tab is blank.
+function sheetField(key) {
+  const v = sheetBio(key), typed = (localStorage.getItem(key) || '').trim(), plain = s => s.replace(/\s+/g, ' ');
+  if (!v) return '';
+  return '<input class="bio-input" readonly value="' + escHtml(v) + '">'
+    + '<div class="bio-from-sheet">From the Bio tab: change it there.' + (typed && plain(typed) !== plain(v) ? ' Typed here: “' + escHtml(typed) + '”, not used.' : '') + '</div>';
+}
+function getAthleteStance(name) { return bioValue('bio__' + name + '__stance'); }
 
 // ── Dates of birth (front-end only — nothing here comes from the Sheet) ──────
 // Feeds the Youngest / Oldest Winner stat on the event pages. Precedence: a DOB
@@ -3004,7 +3019,7 @@ function getAthleteNation(name) {
   const a = DATA.athletes[name];
   if (!a) return '';
   if (a.wildcard_only) {
-    const _nv = localStorage.getItem(`bio__${name}__nation`); return _nv !== null ? _nv : (APP_DATA[`bio__${name}__nation`] || '');
+    return bioValue(`bio__${name}__nation`);
   }
   return a.nation || '';
 }
@@ -3038,8 +3053,7 @@ function renderProfile(name, panelEl, reg) {
   const isWildcardOnly = !!a.wildcard_only;
   const safe           = name.replace(/'/g, "\\'");
 
-  // Load editable bio fields: localStorage first (user edits), then embedded BIO_DATA fallback
-  const bioGet = (k) => { const v = localStorage.getItem(bid(k)); return v !== null ? v : (APP_DATA[bid(k)] || ''); };
+  const bioGet = (k) => bioValue(bid(k));
 
   // Rookie season = year the athlete appears in DATA.rookies (sourced from Rookies tab in Google Sheets)
   const rankings     = a.rankings || {};
@@ -3142,9 +3156,9 @@ function renderProfile(name, panelEl, reg) {
   const nationField = isWildcardOnly ? `
         <div class="bento-info-field" style="grid-column:1/-1">
           <label>Nation</label>
-          <input class="bio-input" placeholder="e.g. Australia"
+          ${sheetField(bid('nation')) || `<input class="bio-input" placeholder="e.g. Australia"
             value="${escHtml(resolvedNation)}"
-            onchange="saveBio('${safe}','nation',this.value);filterAthletes(document.getElementById('global-search')?.value||'')">
+            onchange="saveBio('${safe}','nation',this.value);filterAthletes(document.getElementById('global-search')?.value||'')">`}
         </div>` : '';
 
   const bioFields = `
@@ -3166,23 +3180,23 @@ function renderProfile(name, panelEl, reg) {
         </div>
         <div class="bento-info-field">
           <label>Born</label>
-          <input class="bio-input" placeholder="e.g. Oceanside, USA"
+          ${sheetField(bid('born')) || `<input class="bio-input" placeholder="e.g. Oceanside, USA"
             value="${escHtml(bioGet('born'))}"
-            onchange="saveBio('${safe}','born',this.value)">
+            onchange="saveBio('${safe}','born',this.value)">`}
         </div>
         <div class="bento-info-field">
           <label>Resides</label>
-          <input class="bio-input" placeholder="e.g. Gold Coast, AUS"
+          ${sheetField(bid('location')) || `<input class="bio-input" placeholder="e.g. Gold Coast, AUS"
             value="${escHtml(bioGet('location'))}"
-            onchange="saveBio('${safe}','location',this.value)">
+            onchange="saveBio('${safe}','location',this.value)">`}
         </div>
         <div class="bento-info-field">
           <label>Stance</label>
-          <select class="bio-input" onchange="saveBio('${safe}','stance',this.value)">
+          ${sheetField(bid('stance')) || `<select class="bio-input" onchange="saveBio('${safe}','stance',this.value)">
             <option value="">—</option>
             <option value="Regular" ${bioGet('stance')==='Regular'?'selected':''}>Regular</option>
             <option value="Goofy"   ${bioGet('stance')==='Goofy'  ?'selected':''}>Goofy</option>
-          </select>
+          </select>`}
         </div>
       </div>
       <div class="bento-notes-wrap">
@@ -3579,6 +3593,73 @@ function saveBio(name, field, val) {
 }
 function _fbSet(key, val) {
   if (window._fbSend && window._fbUser) window._fbSend(key, val || null);
+}
+// The database refuses a key holding . # $ [ ] or / ("notes__C.J. Hobgood"), so there, and
+// only there, those are written %2E and so on. Every other key is its own database key. Never
+// change this: the notes already in the database are filed under it.
+const DB_ESCAPE = '[%.#$\\[\\]/\\x00-\\x1f\\x7f]', DB_ESCAPED = '%(?:25|2E|23|24|5B|5D|2F|[01][0-9A-F]|7F)';
+function dbKey(k) {
+  if (!new RegExp(DB_ESCAPE.replace('%', '')).test(k) && !new RegExp(DB_ESCAPED).test(k)) return k;
+  return k.replace(new RegExp(DB_ESCAPE, 'g'), c => '%' + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0'));
+}
+// ... and back. A key that dbKey() would not have written is left as it is.
+function noteKey(d) {
+  const k = d.replace(new RegExp(DB_ESCAPED, 'g'), x => String.fromCharCode(parseInt(x.slice(1), 16)));
+  return dbKey(k) === d ? k : d;
+}
+// A name with a full stop was never synced before January 2027, so every device may hold
+// its own text for it. For those keys a device also keeps, under syncbase__<key>, the text
+// it last had in common with the database. Without one (the first time the two meet), or when
+// both have changed since, neither text may replace the other.
+const SYNC_BASE = 'syncbase__';
+// ... and, under syncsent__<key>, fingerprints of the texts of its own it has sent to the
+// database. What it holds now was typed on from them: met there again (this device's tabs
+// share all this), they are not another device's.
+const SYNC_SENT = 'syncsent__';
+function textMark(t) {
+  let a = 0x811c9dc5, b = 0x1b873593;
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x5bd1e995) ^ (b >>> 15); }
+  return t.length + '.' + (a >>> 0).toString(36) + (b >>> 0).toString(36);
+}
+const sentMarks = k => (localStorage.getItem(SYNC_SENT + k) || '').split(' ').filter(Boolean);
+const wasSent = (k, t) => sentMarks(k).includes(textMark(t));
+function markSent(k, t) {
+  if (t && !wasSent(k, t)) localStorage.setItem(SYNC_SENT + k, sentMarks(k).concat(textMark(t)).slice(-200).join(' '));
+}
+function forgetSync(k) { localStorage.removeItem(SYNC_BASE + k); localStorage.removeItem(SYNC_SENT + k); }
+const TWO_TEXTS = /\n*———— Above: [^\n]*————\n*/;
+function thisDevice() {
+  const m = navigator.userAgent.match(/iPhone|iPad|Android|Macintosh|Windows/);
+  const kind = m && m[0] === 'Macintosh' && navigator.maxTouchPoints > 1 ? 'iPad' : m && m[0];       // an iPad calls itself a Mac
+  return ({ iPhone: 'an iPhone', iPad: 'an iPad', Android: 'an Android device', Macintosh: 'a Mac', Windows: 'a Windows PC' }[kind] || 'one device')
+    + (/^(localhost|127\.)/.test(location.hostname) ? ' (the desktop app)' : '');
+}
+// The parts of note `b` that note `a` does not hold already, in whole words.
+function missingParts(a, b) {
+  const parts = t => t.split(TWO_TEXTS).map(x => x.trim()).filter(Boolean), word = /[\p{L}\p{N}]/u;
+  const holds = (x, y) => {
+    for (let i = x.indexOf(y); i >= 0; i = x.indexOf(y, i + 1)) {
+      if (!(word.test(x[i - 1] || '') && word.test(y[0])) && !(word.test(x[i + y.length] || '') && word.test(y[y.length - 1]))) return true;
+    }
+    return false;
+  };
+  const have = parts(a);
+  return parts(b).filter(y => !have.some(x => holds(x, y)));
+}
+// What a note becomes when this device holds `mine` and the database `theirs`.
+// `base`: the last text they had in common, or null. `sent(text)`: did this device
+// itself put that text there? A text is only ever left out when the result holds it.
+function keepBoth(theirs, mine, base, sent) {
+  if (!mine || mine === theirs) return theirs;
+  if (!theirs) return mine;
+  if ((base && base === theirs) || (sent && sent(theirs))) return mine;      // only this device changed it
+  if (base && base === mine) return theirs;               // only another one did
+  if (!missingParts(theirs, mine).length) return theirs;  // the one already holds the other, whole
+  const more = missingParts(mine, theirs);
+  if (!more.length) return mine;
+  const day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const line = '\n\n———— Above: written on ' + thisDevice() + '. Below: written on another device. Both kept, ' + day + '. ————\n\n';
+  return mine + line + (missingParts('', theirs).length === more.length ? theirs : more.join(line));
 }
 // Every box that edits a note or a bio field, and the key it saves to, read from
 // its own save call.
@@ -4798,9 +4879,9 @@ function importNotes(input) {
       let notes = 0, bio = 0;
       Object.entries(data).forEach(([k, v]) => {
         if (k.startsWith('notes__') || k.startsWith('evnotes__')) {
-          localStorage.setItem(k, v); notes++;
+          localStorage.setItem(k, v); forgetSync(k); notes++;
         } else if (k.startsWith('bio__')) {
-          localStorage.setItem(k, v); bio++;
+          localStorage.setItem(k, v); forgetSync(k); bio++;
         }
       });
       const parts = [];
@@ -4828,6 +4909,7 @@ function importBio(input) {
           const val = fields[field];
           if (val) {
             localStorage.setItem(`bio__${name}__${field}`, val);
+            forgetSync(`bio__${name}__${field}`);
             count++;
           }
         });
@@ -7014,7 +7096,7 @@ function renderMDProfile(key, name) {
   var src = ISA_MD_BY_KEY[key];
   var nationTags = isaNationTags(entries, mdData(key).events, false, isaAllNationSpans(name));
   var bid    = function(k) { return 'bio__' + name + '__' + k; };
-  var bioGet = function(k) { var v = localStorage.getItem(bid(k)); return v !== null ? v : (APP_DATA[bid(k)] || ''); };
+  var bioGet = function(k) { return bioValue(bid(k)); };
   var safeName = name.replace(/'/g, "\\'");
   var dobVal   = bioGet('dob') || officialDob(name);
   var age      = profileAge(dobVal, name);
@@ -7029,11 +7111,11 @@ function renderMDProfile(key, name) {
     + '<div class="bio-input" style="background:transparent;border-color:transparent;padding-top:7px;color:var(--navy);font-weight:900;font-style:italic;font-size:1.1rem">'
     + (age !== null ? age : '<span style="color:var(--text-dim);font-size:0.9rem;font-style:normal;font-weight:400">—</span>') + '</div></div>'
     + '<div class="bento-info-field"><label>Born</label>'
-    + '<input class="bio-input" placeholder="e.g. Oceanside, USA" value="' + escHtml(bioGet('born')) + '"'
-    + ' onchange="saveBio(\'' + safeName + '\',\'born\',this.value)"></div>'
+    + (sheetField(bid('born')) || '<input class="bio-input" placeholder="e.g. Oceanside, USA" value="' + escHtml(bioGet('born')) + '"'
+    + ' onchange="saveBio(\'' + safeName + '\',\'born\',this.value)">') + '</div>'
     + '<div class="bento-info-field"><label>Resides</label>'
-    + '<input class="bio-input" placeholder="e.g. Gold Coast, AUS" value="' + escHtml(bioGet('location')) + '"'
-    + ' onchange="saveBio(\'' + safeName + '\',\'location\',this.value)"></div>'
+    + (sheetField(bid('location')) || '<input class="bio-input" placeholder="e.g. Gold Coast, AUS" value="' + escHtml(bioGet('location')) + '"'
+    + ' onchange="saveBio(\'' + safeName + '\',\'location\',this.value)">') + '</div>'
     + '</div>'
     + '<div class="bento-notes-wrap">'
     + '<label style="display:block;font-size:0.5rem;font-weight:700;text-transform:uppercase;letter-spacing:0.2em;color:#94a3b8;margin-bottom:6px">Notes</label>'
@@ -7826,7 +7908,7 @@ function renderWJProfile(name) {
 
   // Bio helpers
   var bid    = function(k) { return 'bio__' + name + '__' + k; };
-  var bioGet = function(k) { var v = localStorage.getItem(bid(k)); return v !== null ? v : (APP_DATA[bid(k)] || ''); };
+  var bioGet = function(k) { return bioValue(bid(k)); };
   var safeName = name.replace(/'/g, "\\'");
 
   var dobVal = bioGet('dob') || officialDob(name);
@@ -7843,11 +7925,11 @@ function renderWJProfile(name) {
     + '<div class="bio-input" style="background:transparent;border-color:transparent;padding-top:7px;color:var(--navy);font-weight:900;font-style:italic;font-size:1.1rem">'
     + (age !== null ? age : '<span style="color:var(--text-dim);font-size:0.9rem;font-style:normal;font-weight:400">—</span>') + '</div></div>'
     + '<div class="bento-info-field"><label>Born</label>'
-    + '<input class="bio-input" placeholder="e.g. Oceanside, USA" value="' + escHtml(bioGet('born')) + '"'
-    + ' onchange="saveBio(\'' + safeName + '\',\'born\',this.value)"></div>'
+    + (sheetField(bid('born')) || '<input class="bio-input" placeholder="e.g. Oceanside, USA" value="' + escHtml(bioGet('born')) + '"'
+    + ' onchange="saveBio(\'' + safeName + '\',\'born\',this.value)">') + '</div>'
     + '<div class="bento-info-field"><label>Resides</label>'
-    + '<input class="bio-input" placeholder="e.g. Gold Coast, AUS" value="' + escHtml(bioGet('location')) + '"'
-    + ' onchange="saveBio(\'' + safeName + '\',\'location\',this.value)"></div>'
+    + (sheetField(bid('location')) || '<input class="bio-input" placeholder="e.g. Gold Coast, AUS" value="' + escHtml(bioGet('location')) + '"'
+    + ' onchange="saveBio(\'' + safeName + '\',\'location\',this.value)">') + '</div>'
     + '</div>'
     + '<div class="bento-notes-wrap">'
     + '<label style="display:block;font-size:0.5rem;font-weight:700;text-transform:uppercase;letter-spacing:0.2em;color:#94a3b8;margin-bottom:6px">Notes</label>'
@@ -8139,7 +8221,7 @@ function renderWLCProfile(name) {
   var nationTags = isaNationTags(entries, ISA_WLC_DATA.events, false, isaAllNationSpans(name));
 
   var bid    = function(k) { return 'bio__' + name + '__' + k; };
-  var bioGet = function(k) { var v = localStorage.getItem(bid(k)); return v !== null ? v : (APP_DATA[bid(k)] || ''); };
+  var bioGet = function(k) { return bioValue(bid(k)); };
   var safeName = name.replace(/'/g, "\\'");
 
   var dobVal   = bioGet('dob') || officialDob(name);
@@ -8156,11 +8238,11 @@ function renderWLCProfile(name) {
     + '<div class="bio-input" style="background:transparent;border-color:transparent;padding-top:7px;color:var(--navy);font-weight:900;font-style:italic;font-size:1.1rem">'
     + (age !== null ? age : '<span style="color:var(--text-dim);font-size:0.9rem;font-style:normal;font-weight:400">—</span>') + '</div></div>'
     + '<div class="bento-info-field"><label>Born</label>'
-    + '<input class="bio-input" placeholder="e.g. Oceanside, USA" value="' + escHtml(bioGet('born')) + '"'
-    + ' onchange="saveBio(\'' + safeName + '\',\'born\',this.value)"></div>'
+    + (sheetField(bid('born')) || '<input class="bio-input" placeholder="e.g. Oceanside, USA" value="' + escHtml(bioGet('born')) + '"'
+    + ' onchange="saveBio(\'' + safeName + '\',\'born\',this.value)">') + '</div>'
     + '<div class="bento-info-field"><label>Resides</label>'
-    + '<input class="bio-input" placeholder="e.g. Gold Coast, AUS" value="' + escHtml(bioGet('location')) + '"'
-    + ' onchange="saveBio(\'' + safeName + '\',\'location\',this.value)"></div>'
+    + (sheetField(bid('location')) || '<input class="bio-input" placeholder="e.g. Gold Coast, AUS" value="' + escHtml(bioGet('location')) + '"'
+    + ' onchange="saveBio(\'' + safeName + '\',\'location\',this.value)">') + '</div>'
     + '</div>'
     + '<div class="bento-notes-wrap">'
     + '<label style="display:block;font-size:0.5rem;font-weight:700;text-transform:uppercase;letter-spacing:0.2em;color:#94a3b8;margin-bottom:6px">Notes</label>'
@@ -8372,7 +8454,7 @@ function renderSUPProfile(name) {
   var nationTags = isaNationTags(entries, ISA_SUP_DATA.events, false, isaAllNationSpans(name));
 
   var bid    = function(k) { return 'bio__' + name + '__' + k; };
-  var bioGet = function(k) { var v = localStorage.getItem(bid(k)); return v !== null ? v : (APP_DATA[bid(k)] || ''); };
+  var bioGet = function(k) { return bioValue(bid(k)); };
   var safeName = name.replace(/'/g, "\\'");
 
   var dobVal   = bioGet('dob') || officialDob(name);
@@ -8389,11 +8471,11 @@ function renderSUPProfile(name) {
     + '<div class="bio-input" style="background:transparent;border-color:transparent;padding-top:7px;color:var(--navy);font-weight:900;font-style:italic;font-size:1.1rem">'
     + (age !== null ? age : '<span style="color:var(--text-dim);font-size:0.9rem;font-style:normal;font-weight:400">—</span>') + '</div></div>'
     + '<div class="bento-info-field"><label>Born</label>'
-    + '<input class="bio-input" placeholder="e.g. Oceanside, USA" value="' + escHtml(bioGet('born')) + '"'
-    + ' onchange="saveBio(\'' + safeName + '\',\'born\',this.value)"></div>'
+    + (sheetField(bid('born')) || '<input class="bio-input" placeholder="e.g. Oceanside, USA" value="' + escHtml(bioGet('born')) + '"'
+    + ' onchange="saveBio(\'' + safeName + '\',\'born\',this.value)">') + '</div>'
     + '<div class="bento-info-field"><label>Resides</label>'
-    + '<input class="bio-input" placeholder="e.g. Gold Coast, AUS" value="' + escHtml(bioGet('location')) + '"'
-    + ' onchange="saveBio(\'' + safeName + '\',\'location\',this.value)"></div>'
+    + (sheetField(bid('location')) || '<input class="bio-input" placeholder="e.g. Gold Coast, AUS" value="' + escHtml(bioGet('location')) + '"'
+    + ' onchange="saveBio(\'' + safeName + '\',\'location\',this.value)">') + '</div>'
     + '</div>'
     + '<div class="bento-notes-wrap">'
     + '<label style="display:block;font-size:0.5rem;font-weight:700;text-transform:uppercase;letter-spacing:0.2em;color:#94a3b8;margin-bottom:6px">Notes</label>'
@@ -8587,7 +8669,7 @@ function renderWPSCProfile(name) {
   var nationTags = isaNationTags(entries, ISA_WPSC_DATA.events, false, isaAllNationSpans(name));
 
   var bid    = function(k) { return 'bio__' + name + '__' + k; };
-  var bioGet = function(k) { var v = localStorage.getItem(bid(k)); return v !== null ? v : (APP_DATA[bid(k)] || ''); };
+  var bioGet = function(k) { return bioValue(bid(k)); };
   var safeName = name.replace(/'/g, "\\'");
   var dobVal   = bioGet('dob') || officialDob(name);
   var age      = profileAge(dobVal, name);
@@ -8603,11 +8685,11 @@ function renderWPSCProfile(name) {
     + '<div class="bio-input" style="background:transparent;border-color:transparent;padding-top:7px;color:var(--navy);font-weight:900;font-style:italic;font-size:1.1rem">'
     + (age !== null ? age : '<span style="color:var(--text-dim);font-size:0.9rem;font-style:normal;font-weight:400">—</span>') + '</div></div>'
     + '<div class="bento-info-field"><label>Born</label>'
-    + '<input class="bio-input" placeholder="e.g. Oceanside, USA" value="' + escHtml(bioGet('born')) + '"'
-    + ' onchange="saveBio(\'' + safeName + '\',\'born\',this.value)"></div>'
+    + (sheetField(bid('born')) || '<input class="bio-input" placeholder="e.g. Oceanside, USA" value="' + escHtml(bioGet('born')) + '"'
+    + ' onchange="saveBio(\'' + safeName + '\',\'born\',this.value)">') + '</div>'
     + '<div class="bento-info-field"><label>Resides</label>'
-    + '<input class="bio-input" placeholder="e.g. Gold Coast, AUS" value="' + escHtml(bioGet('location')) + '"'
-    + ' onchange="saveBio(\'' + safeName + '\',\'location\',this.value)"></div>'
+    + (sheetField(bid('location')) || '<input class="bio-input" placeholder="e.g. Gold Coast, AUS" value="' + escHtml(bioGet('location')) + '"'
+    + ' onchange="saveBio(\'' + safeName + '\',\'location\',this.value)">') + '</div>'
     + '</div>'
     + '<div class="bento-notes-wrap">'
     + '<label style="display:block;font-size:0.5rem;font-weight:700;text-transform:uppercase;letter-spacing:0.2em;color:#94a3b8;margin-bottom:6px">Notes</label>'
@@ -8766,7 +8848,7 @@ function renderISAProfile(name) {
 
   // ── Bio helpers (same pattern as WSL renderProfile) ────────────────────────
   var bid = function(k) { return 'bio__' + name + '__' + k; };
-  var bioGet = function(k) { var v = localStorage.getItem(bid(k)); return v !== null ? v : (APP_DATA[bid(k)] || ''); };
+  var bioGet = function(k) { return bioValue(bid(k)); };
 
   var dobVal = bioGet('dob') || officialDob(name);
   var age    = profileAge(dobVal, name);
@@ -8790,17 +8872,17 @@ function renderISAProfile(name) {
     +       (age !== null ? age : '<span style="color:var(--text-dim);font-size:0.9rem;font-style:normal;font-weight:400">—</span>')
     +     '</div></div>'
     +   '<div class="bento-info-field"><label>Born</label>'
-    +     '<input class="bio-input" placeholder="e.g. Oceanside, USA" value="' + escHtml(bioGet('born')) + '"'
-    +     ' onchange="saveBio(\'' + safeName + '\',\'born\',this.value)"></div>'
+    +     (sheetField(bid('born')) || '<input class="bio-input" placeholder="e.g. Oceanside, USA" value="' + escHtml(bioGet('born')) + '"'
+    +     ' onchange="saveBio(\'' + safeName + '\',\'born\',this.value)">') + '</div>'
     +   '<div class="bento-info-field"><label>Resides</label>'
-    +     '<input class="bio-input" placeholder="e.g. Gold Coast, AUS" value="' + escHtml(bioGet('location')) + '"'
-    +     ' onchange="saveBio(\'' + safeName + '\',\'location\',this.value)"></div>'
+    +     (sheetField(bid('location')) || '<input class="bio-input" placeholder="e.g. Gold Coast, AUS" value="' + escHtml(bioGet('location')) + '"'
+    +     ' onchange="saveBio(\'' + safeName + '\',\'location\',this.value)">') + '</div>'
     +   '<div class="bento-info-field"><label>Stance</label>'
-    +     '<select class="bio-input" onchange="saveBio(\'' + safeName + '\',\'stance\',this.value)">'
+    +     (sheetField(bid('stance')) || '<select class="bio-input" onchange="saveBio(\'' + safeName + '\',\'stance\',this.value)">'
     +       '<option value="">—</option>'
     +       '<option value="Regular"' + (bioGet('stance') === 'Regular' ? ' selected' : '') + '>Regular</option>'
     +       '<option value="Goofy"'   + (bioGet('stance') === 'Goofy'   ? ' selected' : '') + '>Goofy</option>'
-    +     '</select></div>'
+    +     '</select>') + '</div>'
     + '</div>'
     + '<div class="bento-notes-wrap">'
     +   '<label style="display:block;font-size:0.5rem;font-weight:700;text-transform:uppercase;letter-spacing:0.2em;color:#94a3b8;margin-bottom:6px">Notes</label>'
@@ -9584,14 +9666,15 @@ if ('serviceWorker' in navigator) {
     let live = false;                      // true while the listeners are attached
     let run = 0;                           // the latest start(): an older one's answer is dropped
     let noWrite = false;                   // the database refused a note from this account
-    const cannotSync = new Set();          // keys Firebase will not take (a "." in the name): on this device only
+    const cannotSync = new Set();          // keys Firebase will not take: on this device only
+    const waiting = new Set();             // notes of a name with a full stop that are not in the database yet
     const isDenied = e => /permission[_-]denied/i.test(((e && e.code) || '') + ' ' + ((e && e.message) || ''));
 
     function showSynced() {
       if (!live) return;
       if (!window._fbUser) setStatus('Signed out · reading only', '#94a3b8');
       else if (noWrite) setStatus('⚠ This account cannot save notes', '#dc2626');
-      else if (cannotSync.size) setStatus('✓ Synced · ' + cannotSync.size + ' only on this device', '#d97706');
+      else if (cannotSync.size + waiting.size) setStatus('✓ Synced · ' + (cannotSync.size + waiting.size) + ' only on this device', '#d97706');
       else setStatus('✓ Synced', '#16a34a');
     }
     function syncError(e) {
@@ -9619,24 +9702,149 @@ if ('serviceWorker' in navigator) {
     }
 
     // ── Writing ─────────────────────────────────────────────────────────────
-    // Firebase refuses a key holding . # $ [ or ] outright: that one note stays
-    // on this device and is counted in the status; it never stops the others.
+    // A key Firebase refuses even so stays on this device and is counted in the
+    // status; it never stops the others.
+    function notSaved(k, e) {
+      console.warn('Not saved to the database:', k, e);
+      if (isDenied(e)) { noWrite = true; signinBtns.forEach(b => { b.style.display = ''; }); showSynced(); }
+    }
+    function refused(k, v) {
+      if (v) cannotSync.add(k); else cannotSync.delete(k);
+      console.warn('Cannot be synced, kept on this device:', k);
+      showSynced();
+    }
     window._fbSend = function(k, v) {
-      try {
-        ref.child(k).set(v).catch(e => {
-          console.warn('Not saved to the database:', k, e);
-          if (isDenied(e)) { noWrite = true; signinBtns.forEach(b => { b.style.display = ''; }); showSynced(); }
-        });
-      } catch (e) {
-        if (v) cannotSync.add(k); else cannotSync.delete(k);
-        console.warn('Cannot be synced, kept on this device:', k);
-        showSynced();
-      }
+      if (dbKey(k) !== k) { reconcile(k, !v); return; }
+      try { ref.child(k).set(v).catch(e => notSaved(k, e)); } catch (e) { refused(k, v); }
     };
+
+    // ── Names with a full stop ──────────────────────────────────────────────
+    // (dbKey, keepBoth.) These keys are only ever written by a transaction, which
+    // decides on the text the database holds at that moment. Nothing on this
+    // device changes before the database has answered, and syncbase__ is written
+    // last: a page closed anywhere on the way starts again with both texts intact.
+    // The app may be open in several tabs, which share one localStorage: one at a
+    // time (alone), and what another tab wrote is told by its mark (markSent).
+    const syncBase = k => localStorage.getItem(SYNC_BASE + k);
+    const inFlight = new Map();            // key -> null, or what to do when the answer is in
+    const tries = {};
+    // The database's text becomes this device's. `had`: what this device had saved.
+    function take(k, v, had) {
+      if (had !== v) localStorage.setItem(k, v);
+      if (refreshBoxes(k, v, had) || had === v) localStorage.setItem(SYNC_BASE + k, v);
+      else localStorage.removeItem(SYNC_BASE + k);        // a box holds typing not saved yet: when it is, both are kept
+      if (had !== v && !wasSent(k, v)) localStorage.removeItem(SYNC_SENT + k);       // another device's: start afresh
+      waiting.delete(k);
+    }
+    // One tab at a time for each note. A browser without locks, or a tab that has held
+    // one for ten seconds (offline, asleep): go on without; markSent still holds.
+    function alone(k, job) {
+      if (!navigator.locks) return job();
+      const wait = new AbortController(), t = setTimeout(() => wait.abort(), 10000);
+      let mine = false;
+      return navigator.locks.request('note ' + k, { signal: wait.signal }, () => { mine = true; clearTimeout(t); return job(); })
+        .catch(e => { clearTimeout(t); if (mine) throw e; return job(); });
+    }
+    function reconcile(k, cleared) {
+      if (!window._fbUser) return;
+      if (inFlight.has(k)) { const w = inFlight.get(k); inFlight.set(k, { cleared: !!cleared || !!(w && w.cleared) }); return; }
+      inFlight.set(k, null);
+      if (localStorage.getItem(k) && syncBase(k) === null) { waiting.add(k); showSynced(); }
+      const isBio = k.startsWith('bio__');
+      const job = () => {
+        const asked = inFlight.get(k);
+        if (asked && asked.cleared) cleared = true;
+        inFlight.set(k, null);
+        let had = '', other = '';          // other: a bio field's second value, as a field can only hold one
+        let sent;
+        try {
+          sent = ref.child(dbKey(k)).transaction(cur => {
+            const theirs = cur === null ? '' : String(cur), base = syncBase(k);
+            had = localStorage.getItem(k) || ''; other = '';
+            if (cleared && !had && (theirs === base || wasSent(k, theirs))) return null;         // cleared here
+            if (isBio) {
+              if (!had || had === theirs || (theirs && base === had)) return theirs || null;
+              if (!theirs || theirs === base || wasSent(k, theirs)) { markSent(k, had); return had; }
+              other = had;
+              return theirs;
+            }
+            const both = keepBoth(theirs, had, base, t => wasSent(k, t));
+            if (both === had) markSent(k, had);          // never a joined text this device does not hold yet
+            return both || null;
+          }, undefined, false);
+        } catch (e) { inFlight.delete(k); waiting.delete(k); refused(k, localStorage.getItem(k)); return; }
+        return sent.then(res => {
+          const next = inFlight.get(k), v = res.snapshot.val() === null ? '' : String(res.snapshot.val());
+          const now = localStorage.getItem(k) || '';
+          inFlight.delete(k); cannotSync.delete(k); delete tries[k];
+          if (other) keepInNote(k, v, other);
+          if (now === had) take(k, v, had);
+          else if (v === had) { localStorage.setItem(SYNC_BASE + k, v); waiting.delete(k); }     // typed on since: that goes next
+          else if (had && !isBio && v.startsWith(had + '\n\n————')) {      // typed on while the two were joined: the same, joined
+            take(k, now + v.slice(had.length), now);
+            if (syncBase(k) !== null) localStorage.setItem(SYNC_BASE + k, v);
+          }
+          if (now !== had || next) reconcile(k, next && next.cleared);
+          showSynced();
+        });
+      };
+      Promise.resolve(alone(k, job)).catch(e => {
+        inFlight.delete(k);
+        notSaved(k, e);
+        if (!isDenied(e) && (tries[k] = (tries[k] || 0) + 1) < 4) setTimeout(() => reconcile(k), 3000);
+      });
+    }
+    // Two values for one bio field: the database's stays in the field, this device's
+    // goes into the athlete's notes.
+    function keepInNote(k, v, other) {
+      const [, name, field] = k.match(/^bio__(.*)__(.*)$/);
+      const label = { dob: 'Date of birth', born: 'Born', location: 'Location', stance: 'Stance', nation: 'Nation' }[field] || field;
+      const line = `[${label}: the app holds "${v}"; on ${thisDevice()} it was "${other}".]`;
+      const old = savedNote(name), nk = 'notes__' + name;
+      if (old.includes(line)) return;
+      const next = old ? old + '\n\n' + line : line;
+      localStorage.setItem(nk, next);
+      refreshBoxes(nk, next, old);
+      _fbSet(nk, next);
+    }
+    // The database's text for such a key has arrived. It may be one this device wrote
+    // itself a moment ago and has typed past since, in this tab or another: unless there is
+    // nothing to weigh up, wait until all is quiet and go by what the database holds then.
+    const quiet = {};
+    function meet(k, v) {
+      const saved = () => localStorage.getItem(k) || '', had = saved(), base = syncBase(k);
+      clearTimeout(quiet[k]);
+      if (!window._fbUser) {
+        if (!had || had === v || had === base) take(k, v, had);
+        else waiting.add(k);                              // signed out: both are kept apart until the sign-in
+        return;
+      }
+      if ((base === null && !had) || (had === v && (base === null || base === v))) { take(k, v, had); return; }
+      if (base === null) waiting.add(k);
+      let last = had;
+      const look = () => {
+        if (inFlight.has(k) || saved() !== last) { last = saved(); quiet[k] = setTimeout(look, 1500); }
+        else if (last === v && syncBase(k) === v) { take(k, v, v); showSynced(); }
+        else reconcile(k);
+      };
+      quiet[k] = setTimeout(look, 1500);
+    }
+
+    // Typed in another tab of this device: its boxes here show it at once.
+    window.addEventListener('storage', e => {
+      if (e.key && e.newValue && dbKey(e.key) !== e.key && /^(cs_|lt_)?(bio|notes|evnotes)__/.test(e.key)) {
+        refreshBoxes(e.key, localStorage.getItem(e.key) || '', e.oldValue || '');
+      }
+    });
+
     // Push any local-only keys to Firebase that it doesn't know about yet.
     function uploadLocalOnly(remote) {
       Object.keys(localStorage).forEach(k => {
-        if (/^(bio|notes|evnotes)__/.test(k) && localStorage.getItem(k) && !(k in remote)) window._fbSend(k, localStorage.getItem(k));
+        if (noteKey(k) !== k) return;                     // an older copy of the app stored a database key: not a note
+        if (dbKey(k) !== k) {
+          const v = /^(cs_|lt_)?(bio|notes|evnotes)__/.test(k) && localStorage.getItem(k);
+          if (v && v !== remote[dbKey(k)]) reconcile(k);
+        } else if (/^(bio|notes|evnotes)__/.test(k) && localStorage.getItem(k) && !(k in remote)) window._fbSend(k, localStorage.getItem(k));
       });
     }
 
@@ -9681,19 +9889,39 @@ if ('serviceWorker' in navigator) {
 
     // ── Real-time listener: changes from other devices appear instantly ────
     var _bioReRenderTimer = null;
-    function applyRemote(k, v) {
-      if (!v) return;
-      // Push value into any open box for it without a full re-render. Checked even
-      // when this device holds the value already: another tab may have stored it.
+    // Push value into any open box for it without a full re-render. Checked even
+    // when this device holds the value already: another tab may have stored it.
+    // A box being typed in is left alone (-> false), unless all that is in it is
+    // `saved`: then it is refreshed under the cursor.
+    function refreshBoxes(k, v, saved) {
+      const lines = s => s.replace(/\r\n?/g, '\n');       // as a textarea gives them back
+      let all = true;
       noteBoxes(document).forEach(el => {
-        if (el.value === v || boxKey(el) !== k) return;
+        const was = el.value;
+        if (was === lines(String(v)) || boxKey(el) !== k) return;
         const focused = document.activeElement === el;
-        if (focused && el.value !== focusedWith) return;      // being typed in
+        const mine = saved !== undefined && (was === lines(saved) || wasSent(k, was));
+        if (focused && was !== focusedWith && !mine) { all = false; return; }      // being typed in
+        const at = mine && focused && el.selectionStart, to = mine && focused && el.selectionEnd;
         el.value = v;
-        if (focused) focusedWith = el.value;
+        if (!focused) return;
+        focusedWith = el.value;
+        const moved = el.value.indexOf(was);
+        if (typeof at === 'number' && moved >= 0) el.setSelectionRange(at + moved, to + moved);
       });
-      if (localStorage.getItem(k) === String(v)) return;
-      localStorage.setItem(k, v);
+      return all;
+    }
+    function applyRemote(d, v) {
+      if (!v || typeof v === 'object') return;
+      const k = noteKey(d), had = localStorage.getItem(k);
+      if (k !== d) {
+        localStorage.removeItem(d);                       // what an older copy of the app made of it
+        meet(k, String(v));
+      } else {
+        refreshBoxes(k, v);
+        if (had !== String(v)) localStorage.setItem(k, v);
+      }
+      if (localStorage.getItem(k) === had) { if (k !== d) showSynced(); return; }
       if (k.startsWith('bio__')) {
         // Bio fields (stance, dob, etc.) changed — debounce a widget re-render
         // so stance totals update if the user is on the events view.
