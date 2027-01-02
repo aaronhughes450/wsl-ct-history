@@ -1810,7 +1810,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20270101173229"></script>
+<script src="data.js?v=20270101181906"></script>
 <script src="qspj.js?v=20261212084633" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20270102121714" onerror="this.remove()"></script>
 <script src="registry.js?v=20261212090414" onerror="this.remove()"></script>
@@ -11128,35 +11128,23 @@ window.Prof = (function () {
   function q(s) { return "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'"; }
 
   // ── Venues: one key per place, whatever the tour calls it ──────────────────
-  // The seed is location_canon.json (place name -> venue slug, used by the
-  // Python side); the second list adds the names the tours' tabs and the QS
-  // event pages use. tests/test_venue_canon.py keeps the seed in step.
-  var VENUE_CANON_SEED = /*VENUE_CANON_SEED*/{"ala moana":"ala-moana","anglet":"anglet","arica":"chile","bells beach":"bells","biarritz":"biarritz","bondi beach":"bondi","burleigh heads":"burleigh","cabana beach":"umhlunga","cape town":"cape-town","chiba":"chiba","cornwall":"cornwall","cronulla":"cronulla","deerfield beach":"deerfield-beach","duranbah beach":"d-bah","durban":"durban","east london":"east-london","ericeira":"ericeira","figueira da foz":"figueira","fistral beach":"cornwall","gold coast":"gold-coast","gradjagan":"g-land","grajagan":"g-land","haleiwa":"haleiwa","honolua bay":"honolua-bay","hossegor":"hossegor","huatulco":"mexico","huntington beach":"huntington","itacare":"itacare","izu":"wavepool","jeffreys bay":"j-bay","jensen beach":"jensen-beach","lacanau":"lacanau","lennox head":"lennox-head","makaha":"makaha","malibu":"malibu","mancora":"peru","manhattan beach":"manhattan-beach","manly beach":"manly","margaret river":"margaret-river","maroubra beach":"maroubra","maryland":"maryland","miyazaki":"miyazaki","mundaka":"mundaka","myrtle beach":"myrtle-beach","nanbari beach":"nanbari-beach","neptune beach":"neptune-beach","new jersey":"new-jersey","new smyrna beach":"new-smyrna-beach","new york":"new-york","newcastle":"newcastle","newquay":"newquay","niijima island":"niijima-island","north carolina":"north-carolina","north narrabeen":"north-narrabeen","north shore":"north-shore","north stradbroke island":"straddie","oceanside":"oceanside","pennsylvania":"pennsylvania","phillip island":"phillip-island","piha":"nz","pipeline":"pipeline","puerto rico":"puerto-rico","rio de janeiro":"rio","saint-leu":"saint-leu","san diego":"san-diego","sandy beach":"sandy-beach","santa catarina":"santa-catarina","santa cruz":"santa-cruz","santander":"santander","sao paulo":"sao-paulo","sebastian inlet":"sebastian-inlet","shonan":"shonan","sintra":"sintra","sopelana":"sopelana","sunset beach":"sunset-beach","surfers paradise":"surfers-paradise","sydney":"sydney","tavarua":"fiji","teahupo'o":"tahiti","tokushima":"tokushima","trestles":"trestles","trigg point":"trigg-point","turtle bay":"turtle-bay","uluwatu":"uluwatu","umhlunga rocks":"umhlunga-rocks","virginia beach":"virginia-beach","wollongong":"wollongong","zarautz":"zarautz"}/*END*/;
-  var VENUE_CANON_EXTRA = {
-    'pipe': 'pipeline', 'banzai pipeline': 'pipeline', 'pipeline': 'pipeline', 'sunset': 'sunset-beach', 'bells': 'bells',
-    'teahupoo': 'tahiti', 'tahiti': 'tahiti', 'cloudbreak': 'fiji', 'tavarua': 'fiji', 'fiji': 'fiji', 'snapper rocks': 'gold-coast',
-    'kirra': 'gold-coast', 'coolangatta': 'gold-coast', 'duranbah': 'd-bah', 'peniche': 'portugal', 'supertubos': 'portugal',
-    'punta roca': 'el-salvador', 'el sal': 'el-salvador', 'el salvador': 'el-salvador', 'barra de la cruz': 'mexico',
-    'hb': 'huntington', 'us open': 'huntington', 'huntington': 'huntington', 'ny': 'new-york', 'j-bay': 'j-bay', 'jbay': 'j-bay',
-    'jeffreys bay': 'j-bay', 'surf ranch': 'kswc', 'lemoore': 'kswc', 'kswc': 'kswc', 'grajagan': 'g-land', 'g-land': 'g-land',
-    'merewether': 'newcastle', 'north narrabeen': 'sydney', 'manly': 'manly', 'manly beach': 'manly', 'keramas': 'keramas',
-    'lower trestles': 'trestles', 'san clemente': 'trestles', 'haleiwa': 'haleiwa', 'haleiwa aliʻi beach park': 'haleiwa',
-    'surfers point': 'margaret-river', 'main break': 'margaret-river', 'margaret river': 'margaret-river', 'rottnest island': 'rottnest'
-  };
-  var CANON = null;
+  // VENUES (data.js) is the CT Sheet's "Venues" tab as wsl_lib/venues.py reads it:
+  // {first: {wording before the comma: key}, full: {whole wording: key}}. A "first" of ''
+  // is a name two places share: the whole wording tells them apart. vkey() works as
+  // Venues.key() does; tests/test_venues.py holds the two together.
   function norm(s) {
     return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
       .replace(/[’ʻ'`]/g, '').replace(/\s+qs$/, '').replace(/\s+/g, ' ').trim();
   }
   function vkey(s) {
-    if (!CANON) {
-      CANON = {};
-      [VENUE_CANON_SEED, VENUE_CANON_EXTRA].forEach(function (m) { Object.keys(m).forEach(function (k) { CANON[norm(k)] = m[k]; }); });
-    }
-    var n = norm(String(s || '').split(',')[0]);
+    var V = typeof VENUES !== 'undefined' ? VENUES : { first: {}, full: {} };   // a data.js kept from before it
+    var w = norm(s).replace(/\s*,\s*/g, ', '), n = norm(String(s || '').split(',')[0]), k;
     if (!n) return '';
-    return CANON[n] || n.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    if (V.full[w]) return V.full[w];
+    k = V.first[n];
+    return k || slug(k === '' ? w : n);
   }
+  function slug(s) { return s.replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
   function first(s) { return String(s || '').split(',')[0].trim(); }
   // A QS page often names only the island or coast ("Oahu, Hawaii"): the
   // event's name says which break (Volcom Pipe Pro, Vans World Cup at Sunset).
@@ -12272,6 +12260,34 @@ window.Prof = (function () {
   }
   // notes: CT, CS and LT keep the keys their event notes always used, so
   // notes written on the old layout show here; other levels get one per venue
+  // A place's note is saved under its key. One typed before the Venues tab gave the place that
+  // key, or before two of its rows became one, is under an older key: a wording of the place as
+  // a key of its own. Such a note shows at the place and is never changed or deleted by this.
+  // The first one fills the empty box; typing there saves under the key of today and notes, under
+  // <that key>__from, which text was taken over ("<older key>=<its textMark>"). So a note that
+  // is cleared afterwards stays cleared, on every device: the clear itself leaves nothing that
+  // tells it from a note never made here. Any other older note has a box of its own.
+  // (Was the older note itself cleared: window._noteCleared, where the app has it.)
+  function olderNotes(ctx, key, vk, get) {
+    var V = typeof VENUES !== 'undefined' ? VENUES : { first: {}, full: {} }, old = {}, here = null;
+    [V.first, V.full].forEach(function (m) {
+      Object.keys(m).forEach(function (w) { if (m[w] === key) old[slug(w.split(',')[0])] = w.split(',')[0]; });
+    });
+    delete old[key];
+    var taken = get(vk + '__from').split(/\s+/);
+    return Object.keys(old).sort().map(function (o) {
+      var k = 'evnotes__' + ctx.reg.name + '__@' + o;
+      if (window._noteCleared && window._noteCleared(k) && localStorage.getItem(k) === null) return null;
+      var t = get(k), from = o + '=' + textMark(t);
+      if (!t || taken.indexOf(from) >= 0) return null;
+      // another place has that key today, and the surfer has been there: the note is that one's
+      if (!here) {
+        here = {};
+        GROUPS.forEach(function (g) { g[1].forEach(function (s) { entries(ctx.reg, s).forEach(function (e) { here[e.vkey] = 1; }); }); });
+      }
+      return here[o] ? null : { key: k, text: t, from: from, name: old[o].replace(/(^|[ -])[a-z]/g, function (x) { return x.toUpperCase(); }) };
+    }).filter(Boolean);
+  }
   function notesCard(ctx, all, key, lab) {
     var base = ctx.reg.name, out = '';
     var get = function (k) { var v = localStorage.getItem(k); return v !== null ? v : ((typeof APP_DATA !== 'undefined' && APP_DATA[k]) || ''); };
@@ -12282,15 +12298,26 @@ window.Prof = (function () {
       if (!seen[k]) { seen[k] = 1; boxesN.push([k, NAME[e.src] + ' · ' + e.tab.replace(/\s+QS$/, '') + (/\sQS$/.test(e.tab) ? ' (QS)' : '')]); }
     });
     var vk = 'evnotes__' + base + '__@' + key;
-    if (!boxesN.length || all.some(function (e) { return !TOURS[e.src]; })) boxesN.push([vk, 'This venue']);
+    // also where every result here is a tour's (a QS 6000 INTL counts once, as the Challenger's): a note typed before is shown
+    var older = olderNotes(ctx, key, vk, get);
+    if (!boxesN.length || older.length || get(vk) || all.some(function (e) { return !TOURS[e.src]; })) {
+      boxesN.push([vk, 'This venue', get(vk) ? null : older.shift()]);
+      older.forEach(function (o) { boxesN.push([o.key, 'This venue, noted as ' + o.name]); });
+    }
     out = boxesN.map(function (b, i) {
       var id = ctx.uid + '-n-' + i;
       return '<label class="pf-h" for="' + id + '">' + esc(boxesN.length > 1 ? 'Notes · ' + b[1] : 'Notes for ' + lab) + '</label>'
-        + '<textarea class="pf-notes" id="' + id + '" placeholder="Notes for ' + esc(lab) + '…" oninput="Prof.saveNote(' + q(b[0]) + ',this.value);autoResizeNotes(this)">' + esc(get(b[0])) + '</textarea>';
+        + '<textarea class="pf-notes" id="' + id + '" placeholder="Notes for ' + esc(lab) + '…" oninput="Prof.saveNote(' + q(b[0]) + ',this.value' + (b[2] ? ',' + q(b[2].from) : '') + ');autoResizeNotes(this)">' + esc(b[2] ? b[2].text : get(b[0])) + '</textarea>';
     }).join('');
     return card('', out);
   }
-  function saveNote(k, v) {
+  function saveNote(k, v, from) {
+    var f = k + '__from', had = localStorage.getItem(f) || '';
+    // first, so that a clear is never without it; not if a note came in under k meanwhile
+    if (from && !localStorage.getItem(k) && had.split(/\s+/).indexOf(from) < 0) storeNote(f, had ? had + ' ' + from : from);
+    storeNote(k, v);
+  }
+  function storeNote(k, v) {
     localStorage.setItem(k, v);
     if (typeof _fbSet === 'function') _fbSet(k, v);
   }
