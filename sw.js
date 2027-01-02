@@ -1,4 +1,4 @@
-// WSL CT History — Service Worker
+// Surf Comp Archive — Service Worker
 // Network-only: no caching. The app runs on localhost with no-cache headers,
 // so SW caching only causes stale-version problems. Clear all old caches on activate.
 
