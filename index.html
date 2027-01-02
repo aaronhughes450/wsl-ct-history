@@ -314,6 +314,8 @@
   .gear-dropdown { display: none; position: absolute; right: 0; top: calc(100% + 6px); background: #fff; border: 1px solid var(--border); border-radius: 4px; box-shadow: 0 4px 16px rgba(0,24,52,0.12); min-width: 160px; z-index: 200; padding: 4px; }
   .gear-dropdown.open { display: block; }
   .gear-dropdown-label { font-size: 0.48rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.2em; color: var(--text-dim); padding: 6px 10px 4px; }
+  #fb-signout-btn { background: none; border: none; padding: 3px 0; cursor: pointer; font: 600 0.58rem 'Inter', sans-serif; color: #64748b; text-decoration: underline; white-space: nowrap; }
+  @media (max-width: 1250px) { #fb-signout-btn { display: none !important; } }   /* in the gear menu there */
   .gear-sync { display: none; padding: 2px 10px 8px; font-size: 0.72rem; font-weight: 700; max-width: 240px; }
   .gear-sync::before { content: 'Notes: '; color: var(--navy); }
   .gear-item { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: none; cursor: pointer; padding: 7px 10px; border-radius: 3px; font-size: 0.72rem; font-weight: 600; color: var(--navy); text-align: left; font-family: 'Inter', sans-serif; transition: background 0.1s; }
@@ -1017,6 +1019,7 @@
     </div>
     <span id="sync-status" style="font-size:0.58rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#94a3b8;transition:color 0.3s;white-space:nowrap"></span>
     <button id="fb-signin-btn" onclick="fbSignIn()" style="display:none;font-size:0.58rem;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;background:none;border:1px solid #cbd5e1;border-radius:3px;padding:3px 8px;cursor:pointer;color:#001834;white-space:nowrap">Sign in</button>
+    <button id="fb-signout-btn" onclick="fbSignOut()" title="Stop syncing on this device. Its notes stay on it." style="display:none">Sign out</button>
     <div class="gear-menu" id="gear-menu">
       <button class="gear-btn" onclick="toggleGearMenu(event)" title="Data tools" aria-label="Settings">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1027,6 +1030,7 @@
         <div class="gear-dropdown-label">Data</div>
         <div class="gear-sync" id="sync-status-gear" role="status"></div>
         <button class="gear-item" id="fb-signin-gear" style="display:none" onclick="fbSignIn();toggleGearMenu()">Sign in to sync notes</button>
+        <button class="gear-item" id="fb-signout-gear" style="display:none" title="Stop syncing on this device. Its notes stay on it." onclick="fbSignOut();toggleGearMenu()">Sign out</button>
         <button class="gear-item" onclick="exportNotes();toggleGearMenu()">
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           Export Backup
@@ -1810,7 +1814,7 @@
 </div>
 
 <script src="isa-dob.js" onerror="this.remove()"></script>
-<script src="data.js?v=20270101190049"></script>
+<script src="data.js?v=20270101195207"></script>
 <script src="qspj.js?v=20261212084633" onerror="this.remove()"></script>
 <script src="registry-public.js?v=20270102121714" onerror="this.remove()"></script>
 <script src="registry.js?v=20261212090414" onerror="this.remove()"></script>
@@ -2232,17 +2236,21 @@ function regConsolidateNotes(reg, base) {
     var target = info.pre + info.kind + '__' + base + info.tail;
     // once per key pair: if the main entry is later edited or cleared, the
     // old spelling's text never comes back
-    var flag = 'regmerged__' + k + '>>' + target;
-    if (localStorage.getItem(flag)) return;
-    localStorage.setItem(flag, '1');
+    var flag = 'regmerged__' + k + '>>' + target, done = localStorage.getItem(flag);
+    // Nobody types here: it may not look like an edit to the sync. So it only counts when this
+    // device is in step with the database; before that it is for this device alone, and made
+    // again ('here') once it is.
+    var inStep = !!(window._noteInStep && window._noteInStep(target));
+    if (done === '1' || (done && !inStep)) return;
+    if (!inStep && (localStorage.getItem('syncbase__' + target) !== null || (get(target) && neverSynced(target)))) return;
+    localStorage.setItem(flag, inStep ? '1' : 'here');
+    if (localStorage.getItem(target) === '' || (window._noteCleared && window._noteCleared(target))) return;     // cleared since: it stays so
     var cur = get(target);
     var next = null;
     if (!cur) next = val;
     else if (info.kind !== 'bio' && cur !== val && cur.indexOf(val) === -1) next = cur + '\n\n[' + info.name + '] ' + val;
-    if (next !== null) {
-      localStorage.setItem(target, next);
-      if (typeof _fbSet === 'function') _fbSet(target, next);
-    }
+    if (next !== null && inStep) saveText(target, next);
+    else if (next !== null) localStorage.setItem(target, next);
   });
 }
 function regRenderInto(panel, reg) {
@@ -3403,12 +3411,9 @@ function buildEventsAccordion(athleteName, gender, events, idPrefix) {
     return '';
   }
 
-  const safeA = athleteName.replace(/'/g, "\\'");
   return Object.entries(events).map(([evName, ev]) => {
-    const safeEv   = evName.replace(/'/g, "\\'");
     const notesKey = `${idPrefix}evnotes__${athleteName}__${evName}`;
-    const _evNotesLs = localStorage.getItem(notesKey);
-    const evNotes  = _evNotesLs !== null ? _evNotesLs : (APP_DATA[notesKey] || '');
+    const evNotes  = savedAt(notesKey);
     const bodyId   = idPrefix + 'evbody__' + cssId(athleteName) + '__' + cssId(evName);
     const chevId   = idPrefix + 'chev__'   + cssId(athleteName) + '__' + cssId(evName);
     const notesId  = idPrefix + 'evnid__'  + cssId(athleteName) + '__' + cssId(evName);
@@ -3510,7 +3515,7 @@ function buildEventsAccordion(athleteName, gender, events, idPrefix) {
         </div>
         ${idPrefix ? '' : `<div class="heat-ev-slot" data-heat-tab="${escHtml(evName)}"></div>`}
         <textarea class="er-notes" id="${notesId}" placeholder="Notes for ${evName}…"
-          oninput="saveEventNotes('${safeA}','${safeEv}',this.value)">${escHtml(evNotes)}</textarea>
+          oninput="saveNoteAt('${notesKey.replace(/'/g, "\\'")}',this.value)">${escHtml(evNotes)}</textarea>
       </div>
     </div>`;
   }).join('');
@@ -3576,18 +3581,20 @@ function savedNote(name) {
   const v = localStorage.getItem('notes__' + name);
   return v !== null ? v : (APP_DATA['notes__' + name] || '');
 }
-function saveNotes(name, val) {
-  const k = 'notes__' + name;
-  localStorage.setItem(k, val);
-  _fbSet(k, val);
-}
-function saveEventNotes(name, evName, val) {
-  const k = `evnotes__${name}__${evName}`;
-  localStorage.setItem(k, val);
-  _fbSet(k, val);
-}
-function saveBio(name, field, val) {
-  const k = `bio__${name}__${field}`;
+function saveNotes(name, val) { saveText('notes__' + name, val); }
+// An event's note, under the very key its box was filled from: the Challenger Series' and the
+// Longboard Tour's have their own (cs_evnotes__..., lt_evnotes__...).
+function saveNoteAt(k, val) { saveText(k, val); }
+function saveBio(name, field, val) { saveText(`bio__${name}__${field}`, val); }
+function saveText(k, val) {
+  // The first edit of a note this device never had in common with the database, for all it
+  // knows: until the two have met, the text it was typed on stands for that.
+  if (localStorage.getItem(SYNC_BASE + k) === null && !neverSynced(k)) {
+    localStorage.setItem(SYNC_BASE + k, localStorage.getItem(k) || '');
+    localStorage.setItem(SYNC_GUESS + k, '1');
+  }
+  typedHere.set(k, { text: val, base: baseKnown(k) });
+  localStorage.setItem(SYNC_TYPED + k, '1');
   localStorage.setItem(k, val);
   _fbSet(k, val);
 }
@@ -3607,10 +3614,16 @@ function noteKey(d) {
   const k = d.replace(new RegExp(DB_ESCAPED, 'g'), x => String.fromCharCode(parseInt(x.slice(1), 16)));
   return dbKey(k) === d ? k : d;
 }
-// A name with a full stop was never synced before January 2027, so every device may hold
-// its own text for it. For those keys a device also keeps, under syncbase__<key>, the text
-// it last had in common with the database. Without one (the first time the two meet), or when
-// both have changed since, neither text may replace the other.
+// Tabs share localStorage, but each learns a moment late what another has written there. What was
+// typed in this tab and is not in the database yet, with the common text it was typed on.
+const typedHere = new Map(), baseHere = new Map();
+function baseKnown(k) {
+  if (!baseHere.has(k)) baseHere.set(k, localStorage.getItem(SYNC_BASE + k));
+  return baseHere.get(k);
+}
+// Every note and bio field may be edited on several devices, in several tabs, signed out or
+// without a line. So for each a device also keeps, under syncbase__<key>, the text it last had
+// in common with the database. When both have changed since, neither may replace the other.
 const SYNC_BASE = 'syncbase__';
 // ... and, under syncsent__<key>, fingerprints of the texts of its own it has sent to the
 // database. What it holds now was typed on from them: met there again (this device's tabs
@@ -3626,8 +3639,32 @@ const wasSent = (k, t) => sentMarks(k).includes(textMark(t));
 function markSent(k, t) {
   if (t && !wasSent(k, t)) localStorage.setItem(SYNC_SENT + k, sentMarks(k).concat(textMark(t)).slice(-200).join(' '));
 }
-function forgetSync(k) { localStorage.removeItem(SYNC_BASE + k); localStorage.removeItem(SYNC_SENT + k); }
-const TWO_TEXTS = /\n*———— Above: [^\n]*————\n*/;
+const NOTE_KEY = /^(cs_|lt_)?(bio|notes|evnotes)__/;
+// syncguess__<key>: that common text is only what stood there when it was typed on.
+// syncasked__<key>: the mark of the text last sent, while the database has not answered.
+// synctyped__<key>: typed on, or brought back with Import, since the two were the same.
+const SYNC_GUESS = 'syncguess__', SYNC_ASKED = 'syncasked__', SYNC_TYPED = 'synctyped__';
+// Names with a full stop, and the event notes of the Challenger Series and the Longboard Tour,
+// were not (all) synced before January 2027: any device may hold a text of its own, and at the
+// first meeting both are kept. For every other note without a common text the database's goes,
+// as it always did at each opening of the app.
+const neverSynced = k => dbKey(k) !== k || /^(cs_|lt_)evnotes__/.test(k);
+// Until January 2027 the older layout saved what was typed in a Challenger or Longboard event
+// box under the Championship Tour's key. Until such an event has a note of its own, its box
+// shows that one. The CT's is never changed from there.
+const ctKey = k => k.replace(/^(cs_|lt_)(?=evnotes__)/, '');
+function savedAt(k) {
+  for (const x of [k, ctKey(k)]) {
+    const v = localStorage.getItem(x);
+    if (v !== null) return v;
+    if (typeof APP_DATA !== 'undefined' && APP_DATA[x]) return APP_DATA[x];
+  }
+  return '';
+}
+const showsNote = (own, k) => own === k || (!!own && ctKey(own) === k && localStorage.getItem(own) === null);
+function unmark(k, t) { localStorage.setItem(SYNC_SENT + k, sentMarks(k).filter(m => m !== textMark(t)).join(' ')); }
+function forgetSync(k) { [SYNC_BASE, SYNC_SENT, SYNC_GUESS, SYNC_ASKED, SYNC_TYPED].forEach(x => localStorage.removeItem(x + k)); }
+const TWO_TEXTS = /\n*———— Above: [^\n]*————\n*/, TWO_TEXTS_KEPT = new RegExp('(' + TWO_TEXTS.source + ')');
 function thisDevice() {
   const m = navigator.userAgent.match(/iPhone|iPad|Android|Macintosh|Windows/);
   const kind = m && m[0] === 'Macintosh' && navigator.maxTouchPoints > 1 ? 'iPad' : m && m[0];       // an iPad calls itself a Mac
@@ -3659,22 +3696,29 @@ function keepBoth(theirs, mine, base, sent) {
   if (!more.length) return mine;
   const day = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   const line = '\n\n———— Above: written on ' + thisDevice() + '. Below: written on another device. Both kept, ' + day + '. ————\n\n';
-  return mine + line + (missingParts('', theirs).length === more.length ? theirs : more.join(line));
+  // A part of this device's text that a part joined to it holds whole (the other device wrote on
+  // from it) would only stand there twice.
+  const [first, ...rest] = mine.split(TWO_TEXTS_KEPT);
+  const own = [['', first]];
+  for (let i = 0; i < rest.length; i += 2) own.push([rest[i], rest[i + 1]]);
+  const stay = own.filter(([, text]) => missingParts(more.join(line), text).length);
+  const kept = stay.length === own.length ? mine : stay.map(([before, text], i) => (i ? before : '') + text).join('');
+  return kept + line + (missingParts('', theirs).length === more.length ? theirs : more.join(line));
 }
 // Every box that edits a note or a bio field, and the key it saves to, read from
 // its own save call.
 function noteBoxes(root) { return [...root.querySelectorAll('textarea, .bio-input')]; }
 function boxKey(el) {
   const call = el.getAttribute('oninput') || el.getAttribute('onchange') || '';
-  const m = call.match(/^(saveNotes|saveEventNotes|saveBio|Prof\.saveNote)\('((?:\\.|[^'\\])*)'(?:,\s*'((?:\\.|[^'\\])*)')?/);
+  const m = call.match(/^(saveNotes|saveNoteAt|saveBio|Prof\.saveNote)\('((?:\\.|[^'\\])*)'(?:,\s*'((?:\\.|[^'\\])*)')?/);
   if (!m) return null;
   const [a, b] = [m[2], m[3] || ''].map(s => s.replace(/\\(.)/g, '$1'));
-  return { saveNotes: 'notes__' + a, saveEventNotes: 'evnotes__' + a + '__' + b, saveBio: 'bio__' + a + '__' + b }[m[1]] || a;
+  return { saveNotes: 'notes__' + a, saveBio: 'bio__' + a + '__' + b }[m[1]] || a;
 }
 // Boxes drawn from HTML made earlier: what is saved now, not what was then.
 function freshBoxes(root) {
   noteBoxes(root).forEach(el => {
-    const v = localStorage.getItem(boxKey(el));
+    const k = boxKey(el), v = k && savedAt(k);
     if (v && el.value !== v) el.value = v;
   });
 }
@@ -4859,7 +4903,7 @@ function exportNotes() {
   const data = {};
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i);
-    if (k.startsWith('notes__') || k.startsWith('evnotes__') || k.startsWith('bio__')) {
+    if (NOTE_KEY.test(k)) {
       data[k] = localStorage.getItem(k);
     }
   }
@@ -4878,10 +4922,10 @@ function importNotes(input) {
       const data = JSON.parse(e.target.result);
       let notes = 0, bio = 0;
       Object.entries(data).forEach(([k, v]) => {
-        if (k.startsWith('notes__') || k.startsWith('evnotes__')) {
-          localStorage.setItem(k, v); forgetSync(k); notes++;
+        if (/^(notes|(cs_|lt_)?evnotes)__/.test(k)) {
+          localStorage.setItem(k, v); forgetSync(k); localStorage.setItem(SYNC_TYPED + k, '1'); notes++;
         } else if (k.startsWith('bio__')) {
-          localStorage.setItem(k, v); forgetSync(k); bio++;
+          localStorage.setItem(k, v); forgetSync(k); localStorage.setItem(SYNC_TYPED + k, '1'); bio++;
         }
       });
       const parts = [];
@@ -4910,6 +4954,7 @@ function importBio(input) {
           if (val) {
             localStorage.setItem(`bio__${name}__${field}`, val);
             forgetSync(`bio__${name}__${field}`);
+            localStorage.setItem(SYNC_TYPED + `bio__${name}__${field}`, '1');
             count++;
           }
         });
@@ -9640,6 +9685,7 @@ if ('serviceWorker' in navigator) {
     window._fbUser = null;
     // Two sign-in buttons: the topbar's, and the gear menu's (all a phone shows).
     const signinBtns = ['fb-signin-btn', 'fb-signin-gear'].map(id => document.getElementById(id)).filter(Boolean);
+    const signoutBtns = ['fb-signout-btn', 'fb-signout-gear'].map(id => document.getElementById(id)).filter(Boolean);
     // Check for redirect result first (handles return from signInWithRedirect)
     auth.getRedirectResult().then(result => {
       if (result && result.user && !live) setStatus('✓ Signed in', '#16a34a');
@@ -9659,15 +9705,21 @@ if ('serviceWorker' in navigator) {
       });
     };
 
+    // Nothing is taken off this device; what is typed after it waits for the next sign-in.
+    window.fbSignOut = function() {
+      auth.signOut().catch(e => { console.warn('Sign-out error', e); setStatus('⚠ Sign-out failed', '#dc2626'); });
+    };
+
     // ── Reading ─────────────────────────────────────────────────────────────
     // The database itself says who may read. While it is open, a signed-out
     // device reads as it always has; once it is locked, that read is refused and
     // the page asks for the sign-in. Nothing here has to be switched over.
     let live = false;                      // true while the listeners are attached
+    let pulled = false;                    // true once the database has been read
     let run = 0;                           // the latest start(): an older one's answer is dropped
     let noWrite = false;                   // the database refused a note from this account
     const cannotSync = new Set();          // keys Firebase will not take: on this device only
-    const waiting = new Set();             // notes of a name with a full stop that are not in the database yet
+    const waiting = new Set();             // notes the database is not known to hold yet
     const isDenied = e => /permission[_-]denied/i.test(((e && e.code) || '') + ' ' + ((e && e.message) || ''));
 
     function showSynced() {
@@ -9678,7 +9730,7 @@ if ('serviceWorker' in navigator) {
       else setStatus('✓ Synced', '#16a34a');
     }
     function syncError(e) {
-      live = false;
+      live = pulled = false;
       ref.off();
       const denied = isDenied(e);
       if (denied && !window._fbUser) setStatus('Sign in to sync', '#94a3b8');
@@ -9688,6 +9740,7 @@ if ('serviceWorker' in navigator) {
     }
     function start() {
       const mine = ++run;
+      pulled = false;
       if (live) { ref.off(); live = false; }     // never two sets of listeners
       setStatus('⟳ Syncing', '#94a3b8');
       ref.once('value').then(snap => {
@@ -9696,6 +9749,7 @@ if ('serviceWorker' in navigator) {
         live = true;
         ref.on('child_changed', s => applyRemote(s.key, s.val()), syncError);
         ref.on('child_added',   s => applyRemote(s.key, s.val()), syncError);
+        ref.on('child_removed', s => removedRemote(s.key), syncError);
         if (window._fbUser) uploadLocalOnly(remote);
         showSynced();
       }).catch(e => { if (mine === run) syncError(e); });
@@ -9713,28 +9767,116 @@ if ('serviceWorker' in navigator) {
       console.warn('Cannot be synced, kept on this device:', k);
       showSynced();
     }
-    window._fbSend = function(k, v) {
-      if (dbKey(k) !== k) { reconcile(k, !v); return; }
-      try { ref.child(k).set(v).catch(e => notSaved(k, e)); } catch (e) { refused(k, v); }
-    };
+    window._fbSend = function(k) { reconcile(k); };
+    window._noteInStep = k => pulled && !!window._fbUser && !inFlight.has(k) && (localStorage.getItem(k) || '') === (syncBase(k) || '');
 
-    // ── Names with a full stop ──────────────────────────────────────────────
-    // (dbKey, keepBoth.) These keys are only ever written by a transaction, which
+    // ── Two texts for one note ──────────────────────────────────────────────
+    // (keepBoth.) Notes are only ever written by a transaction, which
     // decides on the text the database holds at that moment. Nothing on this
     // device changes before the database has answered, and syncbase__ is written
     // last: a page closed anywhere on the way starts again with both texts intact.
     // The app may be open in several tabs, which share one localStorage: one at a
     // time (alone), and what another tab wrote is told by its mark (markSent).
     const syncBase = k => localStorage.getItem(SYNC_BASE + k);
+    function setBase(k, v) {
+      const mine = typedHere.get(k);
+      if (mine && mine.text === v) typedHere.delete(k); else if (mine) mine.base = v;
+      baseHere.set(k, v);
+      localStorage.setItem(SYNC_BASE + k, v);
+      [SYNC_GUESS, SYNC_ASKED, SYNC_TYPED].forEach(x => localStorage.removeItem(x + k));
+    }
+    // A page closed before the database had answered cannot tell whether its text arrived. If it
+    // did, and another device has shortened it since, keeping both would bring back what was
+    // deleted there. So a device that edits a text it was given first notes that text's mark in
+    // the database, under seen__<key>: found there, the text had arrived.
+    const SEEN = 'seen__', seen = new Map();
+    const wasSeen = (k, m) => (seen.get(k) || '').split(' ').includes(m);
+    function tellSeen(k) {
+      const base = syncBase(k), m = base && textMark(base);
+      if (!base || base === localStorage.getItem(k) || localStorage.getItem(SYNC_GUESS + k) || wasSent(k, base) || wasSeen(k, m)) return;
+      seen.set(k, (seen.get(k) || '').split(' ').filter(Boolean).concat(m).slice(-20).join(' '));
+      ref.child(SEEN + dbKey(k)).set(seen.get(k)).catch(e => console.warn('Not noted:', k, e));      // then both are kept
+    }
+    // Another tab took a text from the database in the same moment as this one saved a key
+    // typed on the older text: whichever of the two was stored last, both are needed.
+    function heed(k) {
+      const mine = typedHere.get(k), base = syncBase(k);
+      if (!mine || !base || base === mine.base || base === mine.text || wasSent(k, base)) return;
+      const taken = localStorage.getItem(k) === base;
+      if (taken && !missingParts(base, mine.text).length) { typedHere.delete(k); return; }
+      setBase(k, '');                       // also where this tab only deleted: it has not seen what is new
+      if (!taken) return;
+      localStorage.setItem(k, mine.text);
+      refreshBoxes(k, mine.text, base);
+    }
+    // A note that was cleared stays cleared on every device (owner, 2 January 2027). The database
+    // holds nothing for it, as for a note it never had, so the clear is noted there too, under
+    // cleared__<key>: the day, and the marks of the text cleared and those before it; no text.
+    // It counts only while the database has no text for the note. A device then lets its copy go if
+    // nothing was typed in it since it was the same as the database's. Whatever was typed since,
+    // before the clear or after it, stays and brings the note back: which was first is not known
+    // for sure, and a clear can be made again. One entry a note; it goes when the note is written again
+    // (not when it is merely found still there: the clear itself may be on its way),
+    // and of more than 500 the oldest go.
+    const GONE = 'cleared__', gone = new Map();
+    const note = (k, v) => ref.child(GONE + dbKey(k)).set(v).catch(e => console.warn('Not noted:', k, e));
+    function tellGone(k, text) {
+      const marks = [(gone.get(k) || '').split(' ').slice(1), (seen.get(k) || '').split(' '), text ? textMark(text) : ''].flat().filter(Boolean);
+      const v = [new Date().toISOString().slice(0, 10), ...new Set(marks.reverse().slice(0, 20))].join(' ');
+      gone.set(k, v);
+      note(k, v);
+    }
+    function written(k) { if (gone.delete(k)) note(k, null); }
+    function wasCleared(k, had) {
+      if (!had || !gone.has(k) || localStorage.getItem(SYNC_TYPED + k) || typedHere.has(k)) return false;
+      const base = syncBase(k);
+      return base === null ? gone.get(k).split(' ').includes(textMark(had)) : base === had;
+    }
+    // `absent`: the database is known to hold no text for it
+    function letGo(k, absent) {
+      const had = localStorage.getItem(k);
+      if (had === null && absent && ctKey(k) !== k) { localStorage.setItem(k, ''); take(k, '', ''); return; }          // or its box would show the CT's again
+      if (!wasCleared(k, had)) return;
+      if (window._fbUser) reconcile(k); else if (absent) take(k, '', had);
+    }
+    window._noteCleared = k => gone.has(k);
+    // syncbase__, once it is known whether the last text sent had arrived.
+    function common(k) {
+      heed(k);
+      const had = localStorage.getItem(k), m = localStorage.getItem(SYNC_ASKED + k);
+      if (had && m && m === textMark(had) && wasSeen(k, m)) setBase(k, had);
+      return syncBase(k);
+    }
     const inFlight = new Map();            // key -> null, or what to do when the answer is in
     const tries = {};
-    // The database's text becomes this device's. `had`: what this device had saved.
-    function take(k, v, had) {
+    // The database's text becomes this device's. `had`: what this device had saved. `base`: what
+    // the database holds, where `v` has more (never stored as held there, even for a moment: another tab would go by it).
+    function take(k, v, had, base = v) {
+      typedHere.delete(k);
       if (had !== v) localStorage.setItem(k, v);
-      if (refreshBoxes(k, v, had) || had === v) localStorage.setItem(SYNC_BASE + k, v);
-      else localStorage.removeItem(SYNC_BASE + k);        // a box holds typing not saved yet: when it is, both are kept
+      if (refreshBoxes(k, v, had) || had === v) setBase(k, base);
+      else setBase(k, '');                                // a box holds typing not saved yet: when it is, both are kept
       if (had !== v && !wasSent(k, v)) localStorage.removeItem(SYNC_SENT + k);       // another device's: start afresh
       waiting.delete(k);
+      settle(k);
+    }
+    // A mark is only for a text still on its way while this device types on. Once the note
+    // has been quiet, and the same here and in the database, its marks go: met after that, a
+    // text this device once sent is one another device typed. Not while a tab is writing it.
+    const calm = {};
+    function forgetMarks(k) {
+      const held = () => localStorage.getItem(k) || '', text = held();
+      if (inFlight.has(k)) return;
+      const drop = lock => {               // one this tab starts meanwhile waits for the lock
+        if (lock !== null && held() === text && syncBase(k) === text) localStorage.removeItem(SYNC_SENT + k);
+      };
+      if (navigator.locks) navigator.locks.request('note ' + k, { ifAvailable: true }, drop).catch(() => {}); else drop();
+    }
+    function settle(k) {
+      clearTimeout(calm[k]);
+      if (!sentMarks(k).length) return;
+      const t = localStorage.getItem(k), done = () => { if (localStorage.getItem(k) === t) forgetMarks(k); };
+      calm[k] = setTimeout(done, 1500);
     }
     // One tab at a time for each note. A browser without locks, or a tab that has held
     // one for ten seconds (offline, asleep): go on without; markSent still holds.
@@ -9745,31 +9887,45 @@ if ('serviceWorker' in navigator) {
       return navigator.locks.request('note ' + k, { signal: wait.signal }, () => { mine = true; clearTimeout(t); return job(); })
         .catch(e => { clearTimeout(t); if (mine) throw e; return job(); });
     }
-    function reconcile(k, cleared) {
+    function reconcile(k) {
       if (!window._fbUser) return;
-      if (inFlight.has(k)) { const w = inFlight.get(k); inFlight.set(k, { cleared: !!cleared || !!(w && w.cleared) }); return; }
+      if (inFlight.has(k)) { inFlight.set(k, 'again'); return; }
       inFlight.set(k, null);
+      const user = window._fbUser;
       if (localStorage.getItem(k) && syncBase(k) === null) { waiting.add(k); showSynced(); }
       const isBio = k.startsWith('bio__');
       const job = () => {
-        const asked = inFlight.get(k);
-        if (asked && asked.cleared) cleared = true;
         inFlight.set(k, null);
         let had = '', other = '';          // other: a bio field's second value, as a field can only hold one
         let sent;
+        // `had` is on its way: whether it arrives is not known until the answer
+        // (the first run may go by a guess at what the database holds: then `had` may turn out to be there already, from elsewhere)
+        let marked = '';
+        const ask = () => {
+          if (had !== syncBase(k) && !wasSent(k, had)) { marked = had; markSent(k, had); }
+          if (had && had !== syncBase(k) && !wasSeen(k, textMark(had))) localStorage.setItem(SYNC_ASKED + k, textMark(had)); else localStorage.removeItem(SYNC_ASKED + k);
+        };
+        // cleared here: '' stands where a text was common, or where the box showed the CT's note
+        const clearing = () => localStorage.getItem(k) === '' && (!!syncBase(k) || (ctKey(k) !== k && !!localStorage.getItem(SYNC_TYPED + k)));
+        let cleared = null, there = '';    // the text this very clear takes away; what the database held
         try {
+          tellSeen(k);
+          if (clearing()) tellGone(k, syncBase(k));   // first: a page closed in between leaves an entry that does not count
           sent = ref.child(dbKey(k)).transaction(cur => {
-            const theirs = cur === null ? '' : String(cur), base = syncBase(k);
+            const theirs = cur === null ? '' : String(cur), base = common(k);
             had = localStorage.getItem(k) || ''; other = '';
-            if (cleared && !had && (theirs === base || wasSent(k, theirs))) return null;         // cleared here
+            if (marked && marked === theirs && marked === had) { unmark(k, marked); marked = ''; }
+            cleared = null; there = theirs;
+            if (clearing() && (!theirs || theirs === base || wasSent(k, theirs))) { cleared = theirs || base || ''; return null; }
+            if (!theirs && wasCleared(k, had)) return null;                                      // cleared elsewhere
             if (isBio) {
               if (!had || had === theirs || (theirs && base === had)) return theirs || null;
-              if (!theirs || theirs === base || wasSent(k, theirs)) { markSent(k, had); return had; }
+              if (!theirs || theirs === base || wasSent(k, theirs)) { ask(); return had; }
               other = had;
               return theirs;
             }
             const both = keepBoth(theirs, had, base, t => wasSent(k, t));
-            if (both === had) markSent(k, had);          // never a joined text this device does not hold yet
+            if (both === had && had !== theirs) ask();          // never a joined text this device does not hold yet, nor one it was given
             return both || null;
           }, undefined, false);
         } catch (e) { inFlight.delete(k); waiting.delete(k); refused(k, localStorage.getItem(k)); return; }
@@ -9777,19 +9933,20 @@ if ('serviceWorker' in navigator) {
           const next = inFlight.get(k), v = res.snapshot.val() === null ? '' : String(res.snapshot.val());
           const now = localStorage.getItem(k) || '';
           inFlight.delete(k); cannotSync.delete(k); delete tries[k];
+          if (v && v !== there) written(k); else if (!v && cleared !== null) tellGone(k, cleared);          // again: another device may have removed it meanwhile
           if (other) keepInNote(k, v, other);
           if (now === had) take(k, v, had);
-          else if (v === had) { localStorage.setItem(SYNC_BASE + k, v); waiting.delete(k); }     // typed on since: that goes next
+          else if (v === had) { setBase(k, v); waiting.delete(k); }     // typed on since: that goes next
           else if (had && !isBio && v.startsWith(had + '\n\n————')) {      // typed on while the two were joined: the same, joined
-            take(k, now + v.slice(had.length), now);
-            if (syncBase(k) !== null) localStorage.setItem(SYNC_BASE + k, v);
+            take(k, now + v.slice(had.length), now, v);
           }
-          if (now !== had || next) reconcile(k, next && next.cleared);
+          if (now !== had || next) reconcile(k);
           showSynced();
         });
       };
       Promise.resolve(alone(k, job)).catch(e => {
         inFlight.delete(k);
+        if (window._fbUser !== user) { reconcile(k); return; }       // signed out meanwhile, or in again
         notSaved(k, e);
         if (!isDenied(e) && (tries[k] = (tries[k] || 0) + 1) < 4) setTimeout(() => reconcile(k), 3000);
       });
@@ -9803,28 +9960,31 @@ if ('serviceWorker' in navigator) {
       const old = savedNote(name), nk = 'notes__' + name;
       if (old.includes(line)) return;
       const next = old ? old + '\n\n' + line : line;
-      localStorage.setItem(nk, next);
+      saveText(nk, next);
       refreshBoxes(nk, next, old);
-      _fbSet(nk, next);
     }
-    // The database's text for such a key has arrived. It may be one this device wrote
-    // itself a moment ago and has typed past since, in this tab or another: unless there is
-    // nothing to weigh up, wait until all is quiet and go by what the database holds then.
+    // The database's text has arrived. It may be one this device wrote
+    // itself a moment ago and has typed past since, in this tab or another: unless nothing
+    // was typed here since the two were the same, wait until all is quiet and go by what the database holds then.
     const quiet = {};
     function meet(k, v) {
-      const saved = () => localStorage.getItem(k) || '', had = saved(), base = syncBase(k);
-      clearTimeout(quiet[k]);
+      const saved = () => localStorage.getItem(k) || '', had = saved(), base = common(k);
+      clearTimeout(quiet[k]); delete quiet[k];
+      const theirs = base === null && !neverSynced(k) && !inFlight.has(k);
       if (!window._fbUser) {
-        if (!had || had === v || had === base) take(k, v, had);
+        if (localStorage.getItem(k) === '' && base && v === base) return;      // cleared here: told at the sign-in
+        if (theirs || !had || had === v || had === base) take(k, v, had);
         else waiting.add(k);                              // signed out: both are kept apart until the sign-in
         return;
       }
-      if ((base === null && !had) || (had === v && (base === null || base === v))) { take(k, v, had); return; }
+      if (had && had === base && !wasSent(k, v) && !inFlight.has(k)) { take(k, v, had); return; }
+      if (theirs || (base === null && !had) || (had === v && (base === null || base === v))) { take(k, v, had); return; }
       if (base === null) waiting.add(k);
       let last = had;
       const look = () => {
-        if (inFlight.has(k) || saved() !== last) { last = saved(); quiet[k] = setTimeout(look, 1500); }
-        else if (last === v && syncBase(k) === v) { take(k, v, v); showSynced(); }
+        if (inFlight.has(k) || saved() !== last) { last = saved(); quiet[k] = setTimeout(look, 1500); return; }
+        delete quiet[k];
+        if (last === v && syncBase(k) === v) { take(k, v, v); showSynced(); }
         else reconcile(k);
       };
       quiet[k] = setTimeout(look, 1500);
@@ -9832,30 +9992,47 @@ if ('serviceWorker' in navigator) {
 
     // Typed in another tab of this device: its boxes here show it at once.
     window.addEventListener('storage', e => {
-      if (e.key && e.newValue && dbKey(e.key) !== e.key && /^(cs_|lt_)?(bio|notes|evnotes)__/.test(e.key)) {
+      if (e.key && e.newValue !== null && NOTE_KEY.test(e.key)) {
         refreshBoxes(e.key, localStorage.getItem(e.key) || '', e.oldValue || '');
+      } else if (e.key && e.key.startsWith(SYNC_BASE)) {
+        const k = e.key.slice(SYNC_BASE.length), mine = typedHere.get(k);
+        if (mine && mine.text === e.newValue) typedHere.delete(k);            // another tab has sent it
+        heed(k);
+        baseHere.set(k, syncBase(k));
+        if (mine && typedHere.has(k) && syncBase(k) === '') reconcile(k);
       }
     });
 
     // Push any local-only keys to Firebase that it doesn't know about yet.
     function uploadLocalOnly(remote) {
       Object.keys(localStorage).forEach(k => {
-        if (noteKey(k) !== k) return;                     // an older copy of the app stored a database key: not a note
-        if (dbKey(k) !== k) {
-          const v = /^(cs_|lt_)?(bio|notes|evnotes)__/.test(k) && localStorage.getItem(k);
-          if (v && v !== remote[dbKey(k)]) reconcile(k);
-        } else if (/^(bio|notes|evnotes)__/.test(k) && localStorage.getItem(k) && !(k in remote)) window._fbSend(k, localStorage.getItem(k));
+        if (!NOTE_KEY.test(k) || noteKey(k) !== k) return;        // an older copy of the app stored a database key: not a note
+        const v = localStorage.getItem(k);
+        if (!v && !(v === '' && syncBase(k))) return;             // '': cleared here, signed out
+        if (v === remote[dbKey(k)]) return;
+        if (syncBase(k) === null && !neverSynced(k) && v && !wasCleared(k, v)) setBase(k, '');       // the database has none
+        reconcile(k);
       });
     }
 
     // ── First pull: remote → localStorage → refresh open profile ────────────
     function pull(snap) {
       const remote = snap.val() || {};
+      Object.entries(remote).forEach(([k, v]) => { if (k.startsWith(SEEN) || k.startsWith(GONE)) applyRemote(k, v); });      // first
+      [...gone].sort((a, b) => a[1] < b[1] ? 1 : -1).slice(500).forEach(([k]) => { if (window._fbUser) written(k); });
+      // Left by a page closed before it was quiet.
+      Object.keys(localStorage).forEach(k => { if (k.startsWith(SYNC_SENT)) forgetMarks(k.slice(SYNC_SENT.length)); });
 
       // ── Pull remote → local ─────────────────────────────────────────────
       // applyRemote also refreshes an open box: left showing the old text, one
       // keystroke in it would send that old text over the newer note.
       Object.entries(remote).forEach(([k, v]) => applyRemote(k, v));
+      const before = new Date(Date.now() - 2 * 864e5).toISOString();
+      [...gone].forEach(([k, v]) => {
+        if (!(dbKey(k) in remote)) letGo(k, true);
+        else if (window._fbUser && v.slice(0, 10) < before.slice(0, 10)) written(k);          // left over beside a text, and no clear on its way
+      });
+      pulled = true;
 
       // ── Re-render after sync ────────────────────────────────────────────
       // Always re-render regardless of `changed` count: the initial page render
@@ -9878,7 +10055,9 @@ if ('serviceWorker' in navigator) {
       const was = window._fbUser;
       window._fbUser = user;
       noWrite = false;
+      inFlight.clear();                                  // an answer for the other account may never come
       signinBtns.forEach(b => { b.style.display = user ? 'none' : ''; });
+      signoutBtns.forEach(b => { b.style.display = user ? '' : 'none'; });
       if (live && !was && user) {
         // Signing in while an open database is already being read: keep reading,
         // and only add the notes it does not have.
@@ -9898,7 +10077,7 @@ if ('serviceWorker' in navigator) {
       let all = true;
       noteBoxes(document).forEach(el => {
         const was = el.value;
-        if (was === lines(String(v)) || boxKey(el) !== k) return;
+        if (was === lines(String(v)) || !showsNote(boxKey(el), k)) return;
         const focused = document.activeElement === el;
         const mine = saved !== undefined && (was === lines(saved) || wasSent(k, was));
         if (focused && was !== focusedWith && !mine) { all = false; return; }      // being typed in
@@ -9911,17 +10090,18 @@ if ('serviceWorker' in navigator) {
       });
       return all;
     }
+    function removedRemote(d) {
+      if (d.startsWith(GONE)) gone.delete(noteKey(d.slice(GONE.length)));
+      else if (NOTE_KEY.test(noteKey(d))) letGo(noteKey(d), true);
+    }
     function applyRemote(d, v) {
       if (!v || typeof v === 'object') return;
+      if (d.startsWith(SEEN)) { seen.set(noteKey(d.slice(SEEN.length)), String(v)); return; }
+      if (d.startsWith(GONE)) { gone.set(noteKey(d.slice(GONE.length)), String(v)); if (pulled) letGo(noteKey(d.slice(GONE.length))); return; }
       const k = noteKey(d), had = localStorage.getItem(k);
-      if (k !== d) {
-        localStorage.removeItem(d);                       // what an older copy of the app made of it
-        meet(k, String(v));
-      } else {
-        refreshBoxes(k, v);
-        if (had !== String(v)) localStorage.setItem(k, v);
-      }
-      if (localStorage.getItem(k) === had) { if (k !== d) showSynced(); return; }
+      if (k !== d) localStorage.removeItem(d);            // what an older copy of the app made of it
+      if (NOTE_KEY.test(k)) meet(k, String(v)); else if (had !== String(v)) localStorage.setItem(k, v);
+      if (localStorage.getItem(k) === had) { showSynced(); return; }
       if (k.startsWith('bio__')) {
         // Bio fields (stance, dob, etc.) changed — debounce a widget re-render
         // so stance totals update if the user is on the events view.
@@ -11330,7 +11510,9 @@ window.Prof = (function () {
   // the rankings carried the surfer during that season (two E columns or more). With no such season:
   // the newest one they surfed in, ranked: false, and the note says NO_RANK.
   // On the Longboard Tour, whose tabs list ranked surfers only: the newest one they surfed in.
-  var NO_RANK = 'No season ranking.';
+  // Where the chart beside it does show a marked rank for the surfer's year ("45*"), that one is no
+  // ranking of a full season: NO_FULL_RANK.
+  var NO_RANK = 'No season ranking.', NO_FULL_RANK = 'No full-season ranking.';
   function latestSeason(reg, src, S) {
     var D = ds(src);
     if (!D || !D.tour_seasons) return null;
@@ -11348,7 +11530,7 @@ window.Prof = (function () {
       var fin = S.filter(function (x) { return x.yr === yrs[i]; })[0], L = { yr: yrs[i], season: s, row: row, rank: fin && fin.rank, ranked: true };
       var held = Object.keys(row.progression || {}).filter(function (k) { return /^E\d+$/.test(k); }).length;
       if (src !== 'CT' || fin && row.rank != null && (!(fin.wc || fin.inj) || held > 1)) return L;
-      if (!newest) { L.ranked = false; newest = L; }
+      if (!newest) { L.ranked = !!L.rank && !(fin.wc || fin.inj); newest = L; }
     }
     return newest;
   }
@@ -11903,7 +12085,7 @@ window.Prof = (function () {
       var L = latestSeason(reg, sc, S);
       var strip = L ? card(L.yr + ' season, event by event', tiles(L.season.events.filter(function (k) { return L.row.placings[k] != null; }).map(function (k) {
         return { src: sc, place: Number(L.row.placings[k]), year: k, venue: '', event: k };
-      }), { top: function (e) { return e.year; }, sub: function () { return ''; } }) + '<div class="pf-note">' + (S[0] && S[0].live && S[0].yr === L.yr ? 'Ranked ' + ord(S[0].rank) + ', season in progress.' : L.ranked ? 'Finished ' + ord(L.rank) + '.' : NO_RANK) + '</div>') : '';
+      }), { top: function (e) { return e.year; }, sub: function () { return ''; } }) + '<div class="pf-note">' + (S[0] && S[0].live && S[0].yr === L.yr ? 'Ranked ' + ord(S[0].rank) + ', season in progress.' : L.ranked ? 'Finished ' + ord(L.rank) + '.' : L.rank ? NO_FULL_RANK : NO_RANK) + '</div>') : '';
       html += '<div class="pf-row">' + card(LONG[sc] + ' ranking by season', rankChart(S), ' style="flex:1 1 420px"') + (strip ? '<div style="flex:1 1 420px;min-width:0">' + strip + '</div>' : '') + '</div>';
       if (ow.length) html += card(NAME[sc] + ' wins (' + ow.length + ')', winsList(ctx, sc, ow));
       var ie = E.filter(function (e) { return e.intl; }), off = sc === 'CS' ? (_csOff[reg.id] || []) : [];
@@ -12307,7 +12489,7 @@ window.Prof = (function () {
     out = boxesN.map(function (b, i) {
       var id = ctx.uid + '-n-' + i;
       return '<label class="pf-h" for="' + id + '">' + esc(boxesN.length > 1 ? 'Notes · ' + b[1] : 'Notes for ' + lab) + '</label>'
-        + '<textarea class="pf-notes" id="' + id + '" placeholder="Notes for ' + esc(lab) + '…" oninput="Prof.saveNote(' + q(b[0]) + ',this.value' + (b[2] ? ',' + q(b[2].from) : '') + ');autoResizeNotes(this)">' + esc(b[2] ? b[2].text : get(b[0])) + '</textarea>';
+        + '<textarea class="pf-notes" id="' + id + '" placeholder="Notes for ' + esc(lab) + '…" oninput="Prof.saveNote(' + q(b[0]) + ',this.value' + (b[2] ? ',' + q(b[2].from) : '') + ');autoResizeNotes(this)">' + esc(b[2] ? b[2].text : savedAt(b[0])) + '</textarea>';
     }).join('');
     return card('', out);
   }
@@ -12317,10 +12499,7 @@ window.Prof = (function () {
     if (from && !localStorage.getItem(k) && had.split(/\s+/).indexOf(from) < 0) storeNote(f, had ? had + ' ' + from : from);
     storeNote(k, v);
   }
-  function storeNote(k, v) {
-    localStorage.setItem(k, v);
-    if (typeof _fbSet === 'function') _fbSet(k, v);
-  }
+  function storeNote(k, v) { saveText(k, v); }
 
   // ── Heat data, when it arrives ──────────────────────────────────────────────
   function after(ctx, el, key) {
